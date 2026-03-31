@@ -467,7 +467,15 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const pdfBytes = await generatePDF(order, orderId);
+    // Look up doctor by patient's state
+    const { data: doctorData } = await supabase
+      .from("doctors")
+      .select("nome, crm, endereco")
+      .eq("estado", order.estado)
+      .limit(1)
+      .single();
+
+    const pdfBytes = await generatePDF(order, orderId, doctorData);
 
     const fileName = `atestado_${orderId}.pdf`;
     const { error: uploadError } = await supabase.storage
