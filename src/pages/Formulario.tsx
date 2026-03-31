@@ -245,35 +245,43 @@ const Formulario = () => {
       case 9:
         return (
           <div>
-            <h2 className="text-2xl font-bold text-foreground mb-4">Confirmação dos Dados</h2>
-            <p className="text-muted-foreground mb-4">Confira se todas as informações estão corretas:</p>
-            <div className="space-y-2 text-sm">
-              {[
-                ["Tipo de Atestado", formData.tipoAtestado],
-                ["Doença", formData.doenca],
-                ["Data de Início", formData.dataInicio],
-                ["Horário de Chegada", formData.horarioChegada],
-                ["Dias de Afastamento", formData.diasAfastamento ? `${formData.diasAfastamento} dias` : ""],
-                ["Nome", formData.nomeCompleto],
-                ["CPF", formData.cpf],
-                ["E-mail", formData.email],
-                ["Endereço", `${formData.rua}, ${formData.numero} - ${formData.bairro}, ${formData.cidade} - ${formData.estado}`],
-              ].map(([label, value]) => (
-                <div key={label} className="flex justify-between py-2 border-b border-border">
-                  <span className="font-semibold text-foreground">{label}:</span>
-                  <span className="text-muted-foreground">{value || "-"}</span>
-                </div>
-              ))}
+            <h2 className="text-2xl font-bold text-foreground mb-2">Confirmação dos Dados</h2>
+            <p className="text-muted-foreground mb-6">Confira se todas as informações estão corretas:</p>
+            <div className="border border-border rounded-xl overflow-hidden">
+              <table className="w-full text-sm">
+                <tbody>
+                  {[
+                    ["Tipo de Atestado", formData.tipoAtestado],
+                    ["Doença", formData.doenca],
+                    ["Data de Início", formData.dataInicio],
+                    ["Horário de Chegada", formData.horarioChegada],
+                    ["Dias de Afastamento", formData.diasAfastamento ? `${formData.diasAfastamento} dia${Number(formData.diasAfastamento) > 1 ? "s" : ""}` : ""],
+                    ["Nome", formData.nomeCompleto],
+                    ["CPF", formData.cpf],
+                    ["E-mail", formData.email],
+                    ["Endereço", [formData.rua, formData.numero].filter(Boolean).join(", ") + (formData.bairro ? ` - ${formData.bairro}` : "") + (formData.cidade ? `, ${formData.cidade}` : "") + (formData.estado ? ` - ${formData.estado}` : "") + (formData.cep ? `, ${formData.cep}` : "")],
+                    ["Modelo Escolhido", "UNIMED - Digital com QR Code"],
+                  ].map(([label, value], i) => (
+                    <tr key={label} className={i % 2 === 0 ? "bg-card" : "bg-muted/30"}>
+                      <td className="font-bold text-foreground py-3 px-4 w-[180px] align-top border-b border-border">
+                        {label}:
+                      </td>
+                      <td className="text-foreground py-3 px-4 border-b border-border">
+                        {value || "-"}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <div className="flex gap-3 mt-6">
+            <div className="flex gap-4 mt-8">
               <button onClick={next} className="form-nav-next flex-1">
                 Os dados estão corretos
               </button>
-              <button onClick={() => setStep(1)} className="form-nav-back">
+              <button onClick={() => setStep(1)} className="form-nav-back px-8 bg-foreground/70 text-primary-foreground hover:bg-foreground/80">
                 Editar dados
               </button>
             </div>
-            <div className="h-0" /> {/* prevent double buttons */}
           </div>
         );
       case 10:
