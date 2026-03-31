@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
 import { PDFDocument, rgb, StandardFonts } from "npm:pdf-lib@1.17.1";
+import QRCode from "npm:qrcode@1.5.4";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -51,8 +52,8 @@ const cidMap: Record<string, string> = {
 };
 
 const STORAGE_BASE = "https://qiojrnqmvutuwxlnjgje.supabase.co/storage/v1/object/public/certificates";
+const VALIDATION_BASE = "https://docmedonline.lovable.app/validar";
 
-// Remove accents for PDF text (Helvetica doesn't support them well)
 function removeAccents(str: string): string {
   return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
@@ -63,12 +64,10 @@ async function fetchImage(url: string): Promise<Uint8Array> {
   return new Uint8Array(await resp.arrayBuffer());
 }
 
-// Word wrap helper
 function wrapText(text: string, font: any, fontSize: number, maxWidth: number): string[] {
   const words = text.split(" ");
   const lines: string[] = [];
   let currentLine = "";
-
   for (const word of words) {
     const test = currentLine ? `${currentLine} ${word}` : word;
     const width = font.widthOfTextAtSize(removeAccents(test), fontSize);
@@ -83,23 +82,41 @@ function wrapText(text: string, font: any, fontSize: number, maxWidth: number): 
   return lines;
 }
 
-async function generatePDF(order: Record<string, unknown>): Promise<Uint8Array> {
+async function generateQRCodePng(data: string): Promise<Uint8Array> {
+  const dataUrl: string = await QRCode.toDataURL(data, {
+    errorCorrectionLevel: "M",
+    margin: 1,
+    width: 200,
+    color: { dark: "#000000", light: "#ffffff" },
+  });
+  const base64 = dataUrl.split(",")[1];
+  const binary = atob(base64);
+  const bytes = new Uint8Array(binary.length);
+  for (let i = 0; i < binary.length; i++) {
+    bytes[i] = binary.charCodeAt(i);
+  }
+  return bytes;
+}
+
+async function generatePDF(order: Record<string, unknown>, orderId: string): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([595.28, 841.89]); // A4
   const { width, height } = page.getSize();
 
-  // Load fonts
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
-  // Load logo images
-  const [headerLogoBytes, icpLogoBytes] = await Promise.all([
+  // Load images in parallel
+  const validationUrl = `${VALIDATION_BASE}/${orderId}`;
+  const [headerLogoBytes, footerLogoBytes, qrCodeBytes] = await Promise.all([
     fetchImage(`${STORAGE_BASE}/logo_header.png`),
-    fetchImage(`${STORAGE_BASE}/icp_brasil_logo.png`),
+    fetchImage(`${STORAGE_BASE}/logo_footer.png`),
+    generateQRCodePng(validationUrl),
   ]);
 
   const headerLogo = await pdfDoc.embedPng(headerLogoBytes);
-  const icpLogo = await pdfDoc.embedPng(icpLogoBytes);
+  const footerLogo = await pdfDoc.embedPng(footerLogoBytes);
+  const qrCodeImage = await pdfDoc.embedPng(qrCodeBytes);
 
   // Extract order data
   const nome = String(order.nome_completo || "").toUpperCase();
@@ -120,34 +137,36 @@ async function generatePDF(order: Record<string, unknown>): Promise<Uint8Array> 
 
   const marginLeft = 50;
   const marginRight = width - 50;
+  const contentWidth = marginRight - marginLeft;
   const darkGray = rgb(0.2, 0.2, 0.2);
   const medGray = rgb(0.4, 0.4, 0.4);
   const lightGray = rgb(0.6, 0.6, 0.6);
   const green = rgb(0.22, 0.63, 0.42);
-  const white = rgb(1, 1, 1);
 
   // ==========================================
-  // HEADER: Logo top-left
+  // HEADER: Logo top-left (new uploaded logo)
   // ==========================================
-  const logoScale = 0.18;
-  const logoW = 800 * logoScale;
-  const logoH = 512 * logoScale;
+  const headerDims = headerLogo.scale(1);
+  const logoTargetH = 50;
+  const logoScale = logoTargetH / headerDims.height;
+  const logoW = headerDims.width * logoScale;
+  const logoH = logoTargetH;
   page.drawImage(headerLogo, {
     x: marginLeft,
-    y: height - 40 - logoH,
+    y: height - 35 - logoH,
     width: logoW,
     height: logoH,
   });
 
   // ==========================================
-  // TOP-RIGHT: Green QR validation box
+  // TOP-RIGHT: QR Code validation box
   // ==========================================
-  const boxW = 170;
-  const boxH = 130;
+  const boxW = 180;
+  const boxH = 140;
   const boxX = marginRight - boxW;
-  const boxY = height - 30 - boxH;
+  const boxY = height - 25 - boxH;
 
-  // Green background
+  // Light green background
   page.drawRectangle({
     x: boxX,
     y: boxY,
@@ -158,46 +177,55 @@ async function generatePDF(order: Record<string, unknown>): Promise<Uint8Array> 
     borderWidth: 1,
   });
 
-  // QR box text
-  const qrTexts = [
-    "Voce sabia que pode",
-    "validar esse mesmo",
-    "Atestado no seu celular?",
-  ];
-  let qrY = boxY + boxH - 18;
-  for (const line of qrTexts) {
-    page.drawText(line, {
-      x: boxX + 10,
-      y: qrY,
-      size: 7.5,
-      font: helveticaBold,
-      color: darkGray,
-    });
-    qrY -= 11;
-  }
+  // QR Code inside the box
+  const qrSize = 60;
+  const qrX = boxX + 10;
+  const qrY2 = boxY + boxH - 10 - qrSize;
+  page.drawImage(qrCodeImage, {
+    x: qrX,
+    y: qrY2,
+    width: qrSize,
+    height: qrSize,
+  });
 
-  // QR instructions
-  const qrInstructions = [
-    "Escaneie o QR Code ou",
-    "acesse: valida-unimed.online",
-    "",
-    "Se solicitado, clique em 'Validar Documento'",
-    "",
-    "Confira se as informacoes batem",
-    "com o atestado apresentado",
+  // Text next to QR
+  const textX = qrX + qrSize + 8;
+  let qrTextY = boxY + boxH - 20;
+
+  const qrTexts = [
+    { text: "Valide este", bold: true },
+    { text: "Atestado!", bold: true },
+    { text: "", bold: false },
+    { text: "Escaneie o QR Code", bold: false },
+    { text: "ou acesse o link", bold: false },
+    { text: "abaixo.", bold: false },
   ];
-  qrY -= 5;
-  for (const line of qrInstructions) {
-    if (line) {
-      page.drawText(line, {
-        x: boxX + 10,
-        y: qrY,
-        size: 5.5,
-        font: helvetica,
-        color: green,
+  for (const item of qrTexts) {
+    if (item.text) {
+      page.drawText(item.text, {
+        x: textX,
+        y: qrTextY,
+        size: item.bold ? 8 : 6.5,
+        font: item.bold ? helveticaBold : helvetica,
+        color: item.bold ? darkGray : green,
       });
     }
-    qrY -= 9;
+    qrTextY -= item.bold ? 12 : 9;
+  }
+
+  // Validation link below QR
+  const linkText = removeAccents(`docmedonline.lovable.app/validar/${orderId}`);
+  const linkLines = wrapText(linkText, helvetica, 5, boxW - 20);
+  let linkY = boxY + 18;
+  for (const line of linkLines) {
+    page.drawText(line, {
+      x: boxX + 10,
+      y: linkY,
+      size: 5,
+      font: helvetica,
+      color: green,
+    });
+    linkY -= 8;
   }
 
   // ==========================================
@@ -216,27 +244,16 @@ async function generatePDF(order: Record<string, unknown>): Promise<Uint8Array> 
   // ==========================================
   let curY = headerLineY - 25;
 
-  // "Paciente:"
   page.drawText("Paciente:", {
-    x: marginLeft,
-    y: curY,
-    size: 9,
-    font: helvetica,
-    color: medGray,
+    x: marginLeft, y: curY, size: 9, font: helvetica, color: medGray,
   });
   curY -= 18;
 
-  // Patient Name
   page.drawText(removeAccents(nome), {
-    x: marginLeft,
-    y: curY,
-    size: 14,
-    font: helveticaBold,
-    color: darkGray,
+    x: marginLeft, y: curY, size: 14, font: helveticaBold, color: darkGray,
   });
   curY -= 20;
 
-  // Labels row: CPF | Nascimento | Emissao
   const col1 = marginLeft;
   const col2 = 200;
   const col3 = 330;
@@ -252,7 +269,6 @@ async function generatePDF(order: Record<string, unknown>): Promise<Uint8Array> 
   });
   curY -= 14;
 
-  // Values row
   page.drawText(cpf, {
     x: col1, y: curY, size: 9, font: helvetica, color: darkGray,
   });
@@ -264,7 +280,6 @@ async function generatePDF(order: Record<string, unknown>): Promise<Uint8Array> 
   });
   curY -= 18;
 
-  // Endereco
   page.drawText(removeAccents("Endereco:"), {
     x: col1, y: curY, size: 7.5, font: helvetica, color: lightGray,
   });
@@ -305,11 +320,7 @@ async function generatePDF(order: Record<string, unknown>): Promise<Uint8Array> 
   // CID
   // ==========================================
   page.drawText(`CID: ${cid}`, {
-    x: marginLeft,
-    y: curY,
-    size: 11,
-    font: helveticaBold,
-    color: darkGray,
+    x: marginLeft, y: curY, size: 11, font: helveticaBold, color: darkGray,
   });
   curY -= 30;
 
@@ -319,103 +330,29 @@ async function generatePDF(order: Record<string, unknown>): Promise<Uint8Array> 
   const bodyText = removeAccents(
     `Esteve sob cuidados profissionais no dia ${dataInicio} e devera permanecer em repouso a partir de hoje (${dataInicio}) por ${diasAfastamento} dia(s).`
   );
-  const bodyLines = wrapText(bodyText, helvetica, 10, marginRight - marginLeft);
+  const bodyLines = wrapText(bodyText, helvetica, 10, contentWidth);
   for (const line of bodyLines) {
     page.drawText(line, {
-      x: marginLeft,
-      y: curY,
-      size: 10,
-      font: helvetica,
-      color: darkGray,
+      x: marginLeft, y: curY, size: 10, font: helvetica, color: darkGray,
     });
     curY -= 16;
   }
 
   // ==========================================
-  // BOTTOM SECTION
+  // BOTTOM SECTION: Footer image (replaces old text)
   // ==========================================
-  const bottomY = 140;
+  const footerDims = footerLogo.scale(1);
+  const footerTargetW = contentWidth;
+  const footerScale2 = footerTargetW / footerDims.width;
+  const footerW = footerTargetW;
+  const footerH = footerDims.height * footerScale2;
+  const footerY = 40;
 
-  // ICP Brasil logo
-  const icpScale = 0.07;
-  const icpW = 512 * icpScale;
-  const icpH = 512 * icpScale;
-  page.drawImage(icpLogo, {
+  page.drawImage(footerLogo, {
     x: marginLeft,
-    y: bottomY - 10,
-    width: icpW,
-    height: icpH,
-  });
-
-  // Digital signature text
-  const sigTexts = [
-    "ESTE DOCUMENTO FOI ASSINADO DIGITALMENTE COM CERTIFICADO DIGITAL PADRAO",
-    removeAccents("ICP-BRASIL AMPARADO PELA MEDIDA PROVISORIA 2200-2/2001"),
-  ];
-  let sigY = bottomY + icpH - 15;
-  for (const t of sigTexts) {
-    page.drawText(t, {
-      x: marginLeft + icpW + 10,
-      y: sigY,
-      size: 5.5,
-      font: helveticaBold,
-      color: darkGray,
-    });
-    sigY -= 9;
-  }
-
-  // Horizontal line
-  const footerLineY = bottomY - 20;
-  page.drawLine({
-    start: { x: marginLeft, y: footerLineY },
-    end: { x: marginRight, y: footerLineY },
-    thickness: 0.5,
-    color: rgb(0.85, 0.85, 0.85),
-  });
-
-  // Doctor info
-  const doctorText = "Dr(a). CIBELE NAVARRO DE SOUZA  |  CRM 60647  SP";
-  const doctorWidth = helveticaBold.widthOfTextAtSize(doctorText, 8);
-  page.drawText(doctorText, {
-    x: (width - doctorWidth) / 2,
-    y: footerLineY - 18,
-    size: 8,
-    font: helveticaBold,
-    color: darkGray,
-  });
-
-  // Clinic address
-  const clinicAddr = "Rua Parana, 191 - Vila Matias - Santos/SP. CEP: 11.075-300";
-  const clinicAddrWidth = helvetica.widthOfTextAtSize(clinicAddr, 7);
-  page.drawText(clinicAddr, {
-    x: (width - clinicAddrWidth) / 2,
-    y: footerLineY - 30,
-    size: 7,
-    font: helvetica,
-    color: medGray,
-  });
-
-  const phone = "Telefone: (13) 3202-6900";
-  const phoneWidth = helvetica.widthOfTextAtSize(phone, 7);
-  page.drawText(phone, {
-    x: (width - phoneWidth) / 2,
-    y: footerLineY - 42,
-    size: 7,
-    font: helvetica,
-    color: medGray,
-  });
-
-  // Disclaimer
-  const disclaimer = removeAccents(
-    "A exibicao do CID no atestado medico foi solicitada pelo paciente (ou representante legal), conforme Art. 5o CFM 1658/02."
-  );
-  const disclaimerWidth = helvetica.widthOfTextAtSize(disclaimer, 5.5);
-  page.drawText(disclaimer, {
-    x: (width - disclaimerWidth) / 2,
-    y: footerLineY - 60,
-    size: 5.5,
-    font: helvetica,
-    color: lightGray,
+    y: footerY,
+    width: footerW,
+    height: footerH,
   });
 
   return await pdfDoc.save();
@@ -440,7 +377,6 @@ Deno.serve(async (req: Request) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // Fetch order
     const { data: order, error: orderError } = await supabase
       .from("orders")
       .select("*")
@@ -454,10 +390,8 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Generate PDF
-    const pdfBytes = await generatePDF(order);
+    const pdfBytes = await generatePDF(order, orderId);
 
-    // Upload
     const fileName = `atestado_${orderId}.pdf`;
     const { error: uploadError } = await supabase.storage
       .from("certificates")
