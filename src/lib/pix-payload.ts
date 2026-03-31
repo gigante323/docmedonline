@@ -43,20 +43,19 @@ export function generatePixPayload(options: PixPayloadOptions): string {
     merchantName,
     merchantCity,
     amount,
-    description,
     txId = "***",
   } = options;
 
   // ID 00 - Payload Format Indicator
   let payload = pad("00", "01");
 
+  // ID 01 - Point of Initiation Method (12 = static QR)
+  payload += pad("01", "12");
+
   // ID 26 - Merchant Account Information (PIX)
   let merchantAccount = "";
   merchantAccount += pad("00", "br.gov.bcb.pix"); // GUI
   merchantAccount += pad("01", pixKey); // Chave PIX
-  if (description) {
-    merchantAccount += pad("02", description.substring(0, 72));
-  }
   payload += pad("26", merchantAccount);
 
   // ID 52 - Merchant Category Code
@@ -73,11 +72,13 @@ export function generatePixPayload(options: PixPayloadOptions): string {
   // ID 58 - Country Code
   payload += pad("58", "BR");
 
-  // ID 59 - Merchant Name
-  payload += pad("59", merchantName.substring(0, 25).toUpperCase());
+  // ID 59 - Merchant Name (remove accents/special chars)
+  const safeName = removeAccents(merchantName.substring(0, 25).toUpperCase());
+  payload += pad("59", safeName);
 
-  // ID 60 - Merchant City
-  payload += pad("60", merchantCity.substring(0, 15).toUpperCase());
+  // ID 60 - Merchant City (remove accents/special chars)
+  const safeCity = removeAccents(merchantCity.substring(0, 15).toUpperCase());
+  payload += pad("60", safeCity);
 
   // ID 62 - Additional Data Field
   const additionalData = pad("05", txId.substring(0, 25));
