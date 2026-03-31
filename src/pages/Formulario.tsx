@@ -221,13 +221,25 @@ const Formulario = () => {
         return (
           <div>
             <h2 className="text-2xl font-bold text-foreground mb-4">Modelo do Atestado</h2>
-            <div className="bg-accent/10 rounded-xl p-4 mb-4">
+            <div className="bg-accent/10 rounded-xl p-4 mb-6">
               <p className="text-foreground text-sm leading-relaxed">
-                ✅ <strong>Seu atestado será emitido no modelo digital da clínica parceira de sua cidade, com QR Code válido e assinatura digital do médico</strong>, contendo todas as suas informações pessoais e os dados da unidade médica da sua cidade.
+                ✅ <strong>Seu atestado será emitido no modelo digital da clínica parceira de sua cidade, com QR Code válido e assinatura digital do médico</strong>, contendo todas as suas informações pessoais e os dados da unidade médica da sua cidade. Possuímos clínicas parceiras em todo o Brasil, garantindo autenticidade e aceitação nacional.
               </p>
             </div>
-            <p className="text-muted-foreground text-sm">📄 Modelo Digital com QR Code Válido</p>
-            <p className="text-muted-foreground text-xs mt-1">O atestado incluirá os dados da unidade médica da sua cidade</p>
+            <div className="flex justify-center mb-6">
+              <img
+                src={modeloAtestadoImg}
+                alt="Modelo UNIMED - Atestado Digital"
+                className="w-full max-w-md rounded-xl shadow-lg border border-border"
+                width={576}
+                height={800}
+              />
+            </div>
+            <div className="flex items-center gap-2 mb-2">
+              <span className="text-accent text-lg">📄</span>
+              <span className="text-foreground font-semibold text-sm">Modelo Digital com QR Code Válido</span>
+            </div>
+            <p className="text-muted-foreground text-xs">O atestado incluirá os dados da unidade médica da sua cidade</p>
           </div>
         );
       case 9:
