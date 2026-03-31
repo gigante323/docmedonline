@@ -76,7 +76,6 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
       }
 
       const results: Unidade[] = data?.results || [];
-      console.log("Unidades recebidas:", JSON.stringify(results.map(r => ({ name: r.name, category: r.category }))));
       setUnidades(results);
       if (results.length === 0) {
         setError("Nenhuma unidade encontrada na sua região.");
