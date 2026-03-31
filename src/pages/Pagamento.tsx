@@ -296,22 +296,32 @@ const Pagamento = () => {
               </div>
             )}
 
-            {/* Confirm Payment Button */}
-            {receiptUploaded && !paymentConfirmed && (
-              <button
-                onClick={handleConfirmPayment}
-                disabled={confirming}
-                className="w-full mt-4 py-4 rounded-xl bg-accent text-accent-foreground font-bold text-base hover:opacity-90 transition-opacity disabled:opacity-50 shadow-lg"
-              >
-                {confirming ? (
-                  <span className="flex items-center justify-center gap-2">
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    {generating ? "Gerando atestado..." : "Confirmando..."}
-                  </span>
-                ) : (
-                  "✅ Já fiz o pagamento - Confirmar"
-                )}
-              </button>
+            {/* Já fiz o pagamento - always visible, disabled until receipt uploaded */}
+            <button
+              onClick={handleConfirmPayment}
+              disabled={!receiptUploaded || confirming}
+              className={`w-full mt-4 py-4 rounded-xl font-bold text-base transition-all shadow-lg flex items-center justify-center gap-2 ${
+                receiptUploaded
+                  ? "bg-green-600 text-white hover:bg-green-700 cursor-pointer"
+                  : "bg-muted text-muted-foreground cursor-not-allowed"
+              }`}
+            >
+              {confirming ? (
+                <>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  {generating ? "Gerando atestado..." : "Confirmando..."}
+                </>
+              ) : (
+                <>
+                  <CheckCircle className="w-5 h-5" />
+                  Já fiz o pagamento
+                </>
+              )}
+            </button>
+            {!receiptUploaded && (
+              <p className="text-muted-foreground text-xs text-center mt-2">
+                Envie o comprovante acima para liberar este botão
+              </p>
             )}
           </div>
         )}
