@@ -156,6 +156,22 @@ const Formulario = () => {
     return true;
   }, [step, formData]);
 
+  const isStepComplete = useMemo((): boolean => {
+    switch (step) {
+      case 1: return !!formData.tipoAtestado;
+      case 2: return !!formData.doenca;
+      case 3: return !!formData.dataInicio && !!formData.horarioChegada;
+      case 4: return !!formData.diasAfastamento;
+      case 5:
+        return !!formData.nomeCompleto.trim() && !!formData.dataNascimento && validateCPF(formData.cpf) && validateEmail(formData.email) && validatePhone(formData.telefone);
+      case 6:
+        return formData.cep.replace(/\D/g, "").length >= 8 && !!formData.estado && !!formData.cidade && !!formData.rua && !!formData.numero && !!formData.bairro;
+      case 7: return !!formData.unidadeSelecionada;
+      case 8: return true;
+      default: return true;
+    }
+  }, [step, formData]);
+
   const next = () => {
     if (validateStep()) {
       setStep((s) => Math.min(s + 1, totalSteps));
