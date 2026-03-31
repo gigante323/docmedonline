@@ -2,6 +2,7 @@ import { useState } from "react";
 import logoImg from "@/assets/logo.png";
 import modeloAtestadoImg from "@/assets/modelo-atestado.png";
 import { Link, useNavigate } from "react-router-dom";
+import UnidadeMedicaStep from "@/components/form/UnidadeMedicaStep";
 
 const tiposAtestado = [
   "Atestado para Trabalho",
@@ -51,6 +52,8 @@ const Formulario = () => {
     bairro: "",
     complemento: "",
     tipoEstabelecimento: "todos",
+    unidadeSelecionada: "",
+    unidadeNome: "",
   });
 
   const navigate = useNavigate();
@@ -196,28 +199,16 @@ const Formulario = () => {
         );
       case 7:
         return (
-          <div>
-            <h2 className="text-2xl font-bold text-foreground mb-4">Selecione a Unidade Médica Parceira</h2>
-            <p className="text-muted-foreground mb-4">
-              📍 Unidades disponíveis em <strong>{formData.cidade || "-"}</strong>. Escolha a unidade que constará no seu atestado digital.
-            </p>
-            <div className="flex gap-2 mb-4">
-              {["todos", "hospitais", "clinicas"].map((t) => (
-                <button
-                  key={t}
-                  onClick={() => updateField("tipoEstabelecimento", t)}
-                  className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                    formData.tipoEstabelecimento === t
-                      ? "bg-primary text-primary-foreground"
-                      : "bg-muted text-muted-foreground"
-                  }`}
-                >
-                  🏥 {t === "todos" ? "Todos" : t === "hospitais" ? "Hospitais" : "Clínicas"}
-                </button>
-              ))}
-            </div>
-            <p className="text-muted-foreground text-sm">Preencha o endereço para ver as unidades disponíveis.</p>
-          </div>
+          <UnidadeMedicaStep
+            cidade={formData.cidade}
+            estado={formData.estado}
+            cep={formData.cep}
+            selected={formData.unidadeSelecionada}
+            onSelect={(u) => {
+              updateField("unidadeSelecionada", u.placeId);
+              updateField("unidadeNome", u.name);
+            }}
+          />
         );
       case 8:
         return (

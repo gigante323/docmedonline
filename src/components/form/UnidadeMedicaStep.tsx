@@ -1,5 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/// <reference types="google.maps" />
 import { useState, useEffect, useRef, useCallback } from "react";
+
+declare global {
+  interface Window {
+    google: typeof google;
+  }
+}
 
 const GOOGLE_MAPS_API_KEY = "AIzaSyDKaGhnxwv5EXLm9G1x9o_MzxvFnKwbf9Y";
 
