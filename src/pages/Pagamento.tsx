@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Copy, Clock, Smartphone, QrCode, HelpCircle } from "lucide-react";
 import qrcodePix from "@/assets/qrcode-pix.png";
+import pixLogo from "@/assets/pix.svg";
 import { useToast } from "@/hooks/use-toast";
 
 const Pagamento = () => {
