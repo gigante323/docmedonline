@@ -107,14 +107,14 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
   const validationUrl = `${VALIDATION_BASE}/${orderId}`;
-  const [headerLogoBytes, footerLogoBytes, qrCodeBytes] = await Promise.all([
+  const [headerLogoBytes, icpLogoBytes, qrCodeBytes] = await Promise.all([
     fetchImage(`${STORAGE_BASE}/logo_header.png`),
-    fetchImage(`${STORAGE_BASE}/logo_footer.png`),
+    fetchImage(`${STORAGE_BASE}/icp_brasil.png`),
     generateQRCodePng(validationUrl),
   ]);
 
   const headerLogo = await pdfDoc.embedPng(headerLogoBytes);
-  const footerLogo = await pdfDoc.embedJpg(footerLogoBytes);
+  const icpLogo = await pdfDoc.embedPng(icpLogoBytes);
   const qrCodeImage = await pdfDoc.embedPng(qrCodeBytes);
 
   // Extract order data
