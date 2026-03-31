@@ -6,7 +6,7 @@ const HeroSection = () => {
   return (
     <section className="hero-gradient relative overflow-hidden min-h-[700px] flex flex-col">
       <nav className="relative z-10 flex items-center px-6 py-4">
-        <img src={logoImg} alt="Medicina Online Brasil" className="h-12 w-12 rounded-full" />
+        <img src={logoImg} alt="DocMed Online" className="h-12 w-12 rounded-lg" />
       </nav>
 
       <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-6 pb-16 text-center">
