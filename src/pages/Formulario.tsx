@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import UnidadeMedicaStep from "@/components/form/UnidadeMedicaStep";
 import EnderecoStep from "@/components/form/EnderecoStep";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 const tiposAtestado = [
   "Atestado para Trabalho",
