@@ -265,7 +265,7 @@ const Formulario = () => {
               {[
                 { label: "Nome completo:", field: "nomeCompleto", type: "text" },
                 { label: "Data de nascimento:", field: "dataNascimento", type: "date" },
-                { label: "CPF:", field: "cpf", type: "text", placeholder: "000.000.000-00" },
+                { label: "CPF:", field: "cpf", type: "text", placeholder: "000.000.000-00", mask: "cpf" },
                 { label: "E-mail:", field: "email", type: "email" },
                 { label: "Telefone (com DDD):", field: "telefone", type: "tel" },
               ].map((f) => (
