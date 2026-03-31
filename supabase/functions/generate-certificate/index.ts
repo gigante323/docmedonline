@@ -261,11 +261,16 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
   });
   curY -= 22;
 
-  // Patient name (large bold)
-  page.drawText(removeAccents(nome), {
-    x: mL, y: curY, size: 16, font: helveticaBold, color: black,
-  });
-  curY -= 24;
+  // Patient name - wrap if too long to avoid overlapping QR box area
+  const nameMaxW = cW * 0.6;
+  const nameLines = wrapText(removeAccents(nome), helveticaBold, 16, nameMaxW);
+  for (const nl of nameLines) {
+    page.drawText(nl, {
+      x: mL, y: curY, size: 16, font: helveticaBold, color: black,
+    });
+    curY -= 20;
+  }
+  curY -= 4;
 
   // Three columns: CPF | Nascimento | Emissão
   const col1 = mL;
