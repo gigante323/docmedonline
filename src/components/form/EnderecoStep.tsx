@@ -102,7 +102,7 @@ const EnderecoStep = ({ formData, updateField }: Props) => {
             <label className="block text-foreground font-medium mb-1">{f.label}</label>
             <input
               type="text"
-              value={(formData as Record<string, string>)[f.field]}
+              value={(formData as unknown as Record<string, string>)[f.field]}
               onChange={(e) => updateField(f.field, e.target.value)}
               className="w-full border border-input rounded-lg p-3 bg-card text-foreground"
             />
