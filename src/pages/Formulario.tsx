@@ -72,9 +72,19 @@ const Formulario = () => {
 
   const navigate = useNavigate();
 
+  const formatCPF = (value: string): string => {
+    const digits = value.replace(/\D/g, "").slice(0, 11);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+    if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+  };
+
   const updateField = (field: string, value: string) => {
+    if (field === "cpf") {
+      value = formatCPF(value);
+    }
     setFormData((prev) => ({ ...prev, [field]: value }));
-    // Clear error when user types
     if (errors[field]) {
       setErrors((prev) => {
         const copy = { ...prev };
@@ -265,7 +275,7 @@ const Formulario = () => {
               {[
                 { label: "Nome completo:", field: "nomeCompleto", type: "text" },
                 { label: "Data de nascimento:", field: "dataNascimento", type: "date" },
-                { label: "CPF:", field: "cpf", type: "text", placeholder: "000.000.000-00" },
+                { label: "CPF:", field: "cpf", type: "text", placeholder: "000.000.000-00", mask: "cpf" },
                 { label: "E-mail:", field: "email", type: "email" },
                 { label: "Telefone (com DDD):", field: "telefone", type: "tel" },
               ].map((f) => (
