@@ -389,7 +389,7 @@ const Formulario = () => {
                 const valorDisplay = valorNum.replace(".", ",");
 
                 try {
-                  const { data, error } = await supabase.from("orders").insert({
+                  const { data, error } = await (supabase.from("orders").insert({
                     tipo_atestado: formData.tipoAtestado,
                     doenca: formData.doenca,
                     data_inicio: formData.dataInicio,
@@ -410,7 +410,7 @@ const Formulario = () => {
                     unidade_nome: formData.unidadeNome,
                     unidade_place_id: formData.unidadeSelecionada,
                     valor: parseFloat(valorNum),
-                  } as Record<string, unknown>).select().single();
+                  }) as any).select().single();
 
                   if (error) throw error;
 
