@@ -98,7 +98,7 @@ async function generateQRCodePng(data: string): Promise<Uint8Array> {
   return bytes;
 }
 
-async function generatePDF(order: Record<string, unknown>, orderId: string): Promise<Uint8Array> {
+async function generatePDF(order: Record<string, unknown>, orderId: string, doctor: { nome: string; crm: string; endereco: string } | null): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([595.28, 841.89]); // A4
   const { width, height } = page.getSize();
@@ -407,15 +407,19 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
     icpTextY -= 9;
   }
 
-  // Doctor info - centered
-  const drText = removeAccents("Dr(a). NAIR NELMA ROCHA CAMPOS DA SILVA | CRM 2347 MA");
+  // Doctor info - centered (use doctor from DB or fallback)
+  const drNome = doctor ? doctor.nome : "NAIR NELMA ROCHA CAMPOS DA SILVA";
+  const drCrm = doctor ? doctor.crm : "CRM 2347 MA";
+  const drEndereco = doctor ? doctor.endereco : "Avenida Bernardo Sayao, 1172 - Tres Poderes - Imperatriz/MA, CEP: 65.903-250";
+
+  const drText = removeAccents(`Dr(a). ${drNome} | ${drCrm}`);
   const drW = helveticaBold.widthOfTextAtSize(drText, 7.5);
   page.drawText(drText, {
     x: (width - drW) / 2, y: footerBaseY - 8, size: 7.5, font: helveticaBold, color: darkGray,
   });
 
   // Address - centered
-  const addrText = removeAccents("Avenida Bernardo Sayao, 1172 - Tres Poderes - Imperatriz/MA, CEP: 65.903-250");
+  const addrText = removeAccents(drEndereco);
   const addrW = helvetica.widthOfTextAtSize(addrText, 6.5);
   page.drawText(addrText, {
     x: (width - addrW) / 2, y: footerBaseY - 20, size: 6.5, font: helvetica, color: medGray,
@@ -463,7 +467,15 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    const pdfBytes = await generatePDF(order, orderId);
+    // Look up doctor by patient's state
+    const { data: doctorData } = await supabase
+      .from("doctors")
+      .select("nome, crm, endereco")
+      .eq("estado", order.estado)
+      .limit(1)
+      .single();
+
+    const pdfBytes = await generatePDF(order, orderId, doctorData);
 
     const fileName = `atestado_${orderId}.pdf`;
     const { error: uploadError } = await supabase.storage

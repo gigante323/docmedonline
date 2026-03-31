@@ -32,6 +32,36 @@ export type Database = {
         }
         Relationships: []
       }
+      doctors: {
+        Row: {
+          cidade: string | null
+          created_at: string
+          crm: string
+          endereco: string
+          estado: string
+          id: string
+          nome: string
+        }
+        Insert: {
+          cidade?: string | null
+          created_at?: string
+          crm: string
+          endereco: string
+          estado: string
+          id?: string
+          nome: string
+        }
+        Update: {
+          cidade?: string | null
+          created_at?: string
+          crm?: string
+          endereco?: string
+          estado?: string
+          id?: string
+          nome?: string
+        }
+        Relationships: []
+      }
       orders: {
         Row: {
           bairro: string
