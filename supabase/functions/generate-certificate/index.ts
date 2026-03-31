@@ -360,21 +360,61 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
   }
 
   // =============================================
-  // FOOTER SECTION: Use the uploaded footer image
+  // FOOTER SECTION: ICP Brasil logo + text, programmatically drawn
   // =============================================
-  const footerDims = footerLogo.scale(1);
-  const footerTargetW = cW * 0.95;
-  const footerScl = footerTargetW / footerDims.width;
-  const footerW = footerTargetW;
-  const footerH = footerDims.height * footerScl;
-  const footerX = mL + (cW - footerW) / 2;
-  const footerY = 35;
+  const footerStartY = 120;
 
-  page.drawImage(footerLogo, {
-    x: footerX,
-    y: footerY,
-    width: footerW,
-    height: footerH,
+  // Horizontal separator above footer
+  page.drawLine({
+    start: { x: mL, y: footerStartY + 15 },
+    end: { x: mR, y: footerStartY + 15 },
+    thickness: 0.8,
+    color: lineGray,
+  });
+
+  // ICP Brasil logo on the left
+  const icpDims = icpLogo.scale(1);
+  const icpTargetH = 45;
+  const icpScl = icpTargetH / icpDims.height;
+  const icpW = icpDims.width * icpScl;
+  const icpX = mL + 60;
+  const icpY = footerStartY - 35;
+  page.drawImage(icpLogo, {
+    x: icpX, y: icpY, width: icpW, height: icpTargetH,
+  });
+
+  // ICP text to the right of the logo
+  const icpTextX = icpX + icpW + 12;
+  const icpTextMaxW = mR - icpTextX - 40;
+  const icpText = removeAccents("ESTE DOCUMENTO FOI ASSINADO DIGITALMENTE COM CERTIFICADO DIGITAL PADRAO ICP-BRASIL AMPARADO PELA MEDIDA PROVISORIA 2200-2/2001");
+  const icpLines = wrapText(icpText, helveticaBold, 7, icpTextMaxW);
+  let icpTextY = footerStartY + 2;
+  for (const line of icpLines) {
+    page.drawText(line, {
+      x: icpTextX, y: icpTextY, size: 7, font: helveticaBold, color: darkGray,
+    });
+    icpTextY -= 10;
+  }
+
+  // Doctor info - centered
+  const drText = removeAccents("Dr(a). NAIR NELMA ROCHA CAMPOS DA SILVA | CRM 2347 MA");
+  const drW = helveticaBold.widthOfTextAtSize(drText, 8);
+  page.drawText(drText, {
+    x: (width - drW) / 2, y: icpY - 10, size: 8, font: helveticaBold, color: darkGray,
+  });
+
+  // Address - centered
+  const addrText = removeAccents("Avenida Bernardo Sayao, 1172 - Tres Poderes - Imperatriz/MA, CEP: 65.903-250");
+  const addrW = helvetica.widthOfTextAtSize(addrText, 7);
+  page.drawText(addrText, {
+    x: (width - addrW) / 2, y: icpY - 22, size: 7, font: helvetica, color: medGray,
+  });
+
+  // CID disclaimer - centered
+  const cidDisclaimer = removeAccents("A exibicao do CID no atestado medico foi solicitada pelo paciente (ou representante legal), conforme Art. 5o CFM 1658/02.");
+  const cidW = helvetica.widthOfTextAtSize(cidDisclaimer, 6.5);
+  page.drawText(cidDisclaimer, {
+    x: (width - cidW) / 2, y: icpY - 36, size: 6.5, font: helvetica, color: labelGray,
   });
 
   return await pdfDoc.save();
