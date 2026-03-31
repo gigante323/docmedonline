@@ -19,9 +19,9 @@ const FooterSection = () => {
 
         {/* Links */}
         <div className="flex items-center justify-center gap-6 mb-8">
-          <a href="#" className="text-primary text-sm hover:underline">Política de Privacidade</a>
-          <a href="#" className="text-primary text-sm hover:underline">Termos de Uso</a>
-          <a href="#" className="text-primary text-sm hover:underline">Sobre Nós</a>
+          <Link to="/politica-de-privacidade" className="text-primary text-sm hover:underline">Política de Privacidade</Link>
+          <Link to="/termos-de-uso" className="text-primary text-sm hover:underline">Termos de Uso</Link>
+          <Link to="/sobre-nos" className="text-primary text-sm hover:underline">Sobre Nós</Link>
         </div>
 
         {/* Security badges */}
