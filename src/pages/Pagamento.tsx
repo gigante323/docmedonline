@@ -38,7 +38,7 @@ const Pagamento = () => {
   return (
     <div className="min-h-screen bg-background">
       {/* Top banner */}
-      <div className="bg-foreground py-4 text-center">
+      <div className="bg-primary py-4 text-center">
         <p className="text-primary-foreground font-bold text-sm md:text-base tracking-wide">
           ATESTADO MÉDICO GERADO COM SUCESSO!
         </p>
