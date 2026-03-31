@@ -11,6 +11,7 @@ import TermosUso from "./pages/TermosUso.tsx";
 import SobreNos from "./pages/SobreNos.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Admin from "./pages/Admin.tsx";
+import ValidarAtestado from "./pages/ValidarAtestado.tsx";
 
 const queryClient = new QueryClient();
 
