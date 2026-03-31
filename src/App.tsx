@@ -11,6 +11,7 @@ import TermosUso from "./pages/TermosUso.tsx";
 import SobreNos from "./pages/SobreNos.tsx";
 import NotFound from "./pages/NotFound.tsx";
 import Admin from "./pages/Admin.tsx";
+import ValidarAtestado from "./pages/ValidarAtestado.tsx";
 
 const queryClient = new QueryClient();
 
@@ -28,6 +29,7 @@ const App = () => (
           <Route path="/termos-de-uso" element={<TermosUso />} />
           <Route path="/sobre-nos" element={<SobreNos />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/validar/:id" element={<ValidarAtestado />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
