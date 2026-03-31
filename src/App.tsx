@@ -6,6 +6,9 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Index from "./pages/Index.tsx";
 import Formulario from "./pages/Formulario.tsx";
 import Pagamento from "./pages/Pagamento.tsx";
+import PoliticaPrivacidade from "./pages/PoliticaPrivacidade.tsx";
+import TermosUso from "./pages/TermosUso.tsx";
+import SobreNos from "./pages/SobreNos.tsx";
 import NotFound from "./pages/NotFound.tsx";
 
 const queryClient = new QueryClient();
@@ -20,6 +23,9 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/formulario" element={<Formulario />} />
           <Route path="/pagamento" element={<Pagamento />} />
+          <Route path="/politica-de-privacidade" element={<PoliticaPrivacidade />} />
+          <Route path="/termos-de-uso" element={<TermosUso />} />
+          <Route path="/sobre-nos" element={<SobreNos />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
