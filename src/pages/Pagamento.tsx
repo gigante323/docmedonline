@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { useSearchParams, Link } from "react-router-dom";
 import { Copy, Clock, Smartphone, QrCode, HelpCircle } from "lucide-react";
 import qrcodePix from "@/assets/qrcode-pix.png";
+import pixLogo from "@/assets/pix.svg";
 import { useToast } from "@/hooks/use-toast";
 
 const Pagamento = () => {
@@ -48,10 +49,7 @@ const Pagamento = () => {
         <div className="text-center mb-6">
           <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center justify-center gap-3">
             Código Pix gerado!
-            <svg width="80" height="30" viewBox="0 0 120 40" className="inline-block">
-              <rect width="120" height="40" rx="4" fill="#32BCAD" opacity="0.1"/>
-              <text x="60" y="26" textAnchor="middle" fill="#32BCAD" fontSize="16" fontWeight="bold" fontFamily="Inter, sans-serif">pix</text>
-            </svg>
+            <img src={pixLogo} alt="Pix" className="inline-block h-8 ml-2" />
           </h1>
         </div>
 
