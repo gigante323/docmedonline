@@ -86,7 +86,7 @@ async function generateQRCodePng(data: string): Promise<Uint8Array> {
   const dataUrl: string = await QRCode.toDataURL(data, {
     errorCorrectionLevel: "M",
     margin: 1,
-    width: 200,
+    width: 300,
     color: { dark: "#000000", light: "#ffffff" },
   });
   const base64 = dataUrl.split(",")[1];
@@ -106,7 +106,6 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
-  // Load images in parallel
   const validationUrl = `${VALIDATION_BASE}/${orderId}`;
   const [headerLogoBytes, footerLogoBytes, qrCodeBytes] = await Promise.all([
     fetchImage(`${STORAGE_BASE}/logo_header.png`),
@@ -127,7 +126,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
   const doenca = String(order.doenca || "");
   const cid = cidMap[doenca] || "Z76.0";
   const endereco = removeAccents(
-    `${order.rua}, ${order.numero}${order.complemento ? " - " + order.complemento : ""} - ${order.bairro}, ${order.cidade} - ${order.estado}, ${formatCEP(String(order.cep || ""))}`
+    `${order.rua}, ${order.numero}${order.complemento ? " " + order.complemento : ""} - ${order.bairro}, ${order.cidade} - ${order.estado}, ${formatCEP(String(order.cep || ""))}`
   );
 
   const now = new Date();
@@ -135,140 +134,156 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
   const emissaoTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
   const emissao = `${emissaoDate} - ${emissaoTime}`;
 
-  const marginLeft = 50;
-  const marginRight = width - 50;
-  const contentWidth = marginRight - marginLeft;
-  const darkGray = rgb(0.2, 0.2, 0.2);
-  const medGray = rgb(0.4, 0.4, 0.4);
-  const lightGray = rgb(0.6, 0.6, 0.6);
-  const green = rgb(0.22, 0.63, 0.42);
+  // Layout constants (matching Unimed reference exactly)
+  const mL = 50; // margin left
+  const mR = width - 50; // margin right
+  const cW = mR - mL; // content width
 
-  // ==========================================
-  // HEADER: Logo top-left (new uploaded logo)
-  // ==========================================
+  const black = rgb(0, 0, 0);
+  const darkGray = rgb(0.2, 0.2, 0.2);
+  const medGray = rgb(0.35, 0.35, 0.35);
+  const labelGray = rgb(0.45, 0.45, 0.45);
+  const lineGray = rgb(0.75, 0.75, 0.75);
+  const green = rgb(0.24, 0.60, 0.34);
+  const greenBg = rgb(0.94, 0.98, 0.95);
+  const greenBorder = rgb(0.82, 0.92, 0.84);
+
+  // =============================================
+  // HEADER: Logo top-left
+  // =============================================
   const headerDims = headerLogo.scale(1);
-  const logoTargetH = 50;
-  const logoScale = logoTargetH / headerDims.height;
-  const logoW = headerDims.width * logoScale;
-  const logoH = logoTargetH;
+  const logoTargetH = 55;
+  const logoScl = logoTargetH / headerDims.height;
+  const logoW = headerDims.width * logoScl;
   page.drawImage(headerLogo, {
-    x: marginLeft,
-    y: height - 35 - logoH,
+    x: mL,
+    y: height - 40 - logoTargetH,
     width: logoW,
-    height: logoH,
+    height: logoTargetH,
   });
 
-  // ==========================================
-  // TOP-RIGHT: QR Code validation box
-  // ==========================================
-  const boxW = 180;
-  const boxH = 140;
-  const boxX = marginRight - boxW;
-  const boxY = height - 25 - boxH;
+  // =============================================
+  // TOP-RIGHT: QR Validation Box (matching reference)
+  // Layout: Title on top, then QR left + numbered instructions right
+  // =============================================
+  const boxW = 210;
+  const boxH = 170;
+  const boxX = mR - boxW;
+  const boxY = height - 30 - boxH;
 
-  // Light green background
+  // Box background
   page.drawRectangle({
     x: boxX,
     y: boxY,
     width: boxW,
     height: boxH,
-    color: rgb(0.92, 0.97, 0.93),
-    borderColor: rgb(0.8, 0.9, 0.82),
+    color: greenBg,
+    borderColor: greenBorder,
     borderWidth: 1,
   });
 
-  // QR Code inside the box
-  const qrSize = 60;
-  const qrX = boxX + 10;
-  const qrY2 = boxY + boxH - 10 - qrSize;
-  page.drawImage(qrCodeImage, {
-    x: qrX,
-    y: qrY2,
-    width: qrSize,
-    height: qrSize,
-  });
-
-  // Text next to QR
-  const textX = qrX + qrSize + 8;
-  let qrTextY = boxY + boxH - 20;
-
-  const qrTexts = [
-    { text: "Valide este", bold: true },
-    { text: "Atestado!", bold: true },
-    { text: "", bold: false },
-    { text: "Escaneie o QR Code", bold: false },
-    { text: "ou acesse o link", bold: false },
-    { text: "abaixo.", bold: false },
+  // Title text in the box
+  let bY = boxY + boxH - 16;
+  const boxTitle = [
+    "Voce sabia que pode",
+    "validar esse mesmo",
+    "Atestado no seu celular?",
   ];
-  for (const item of qrTexts) {
-    if (item.text) {
-      page.drawText(item.text, {
-        x: textX,
-        y: qrTextY,
-        size: item.bold ? 8 : 6.5,
-        font: item.bold ? helveticaBold : helvetica,
-        color: item.bold ? darkGray : green,
-      });
-    }
-    qrTextY -= item.bold ? 12 : 9;
+  for (const line of boxTitle) {
+    page.drawText(line, {
+      x: boxX + 12, y: bY, size: 8, font: helveticaBold, color: darkGray,
+    });
+    bY -= 11;
   }
 
-  // Validation link below QR
-  const linkText = removeAccents(`docmedonline.lovable.app/validar/${orderId}`);
-  const linkLines = wrapText(linkText, helvetica, 5, boxW - 20);
-  let linkY = boxY + 18;
-  for (const line of linkLines) {
-    page.drawText(line, {
-      x: boxX + 10,
-      y: linkY,
-      size: 5,
-      font: helvetica,
+  bY -= 6;
+
+  // QR Code on the left side of the box
+  const qrSize = 58;
+  const qrX = boxX + 12;
+  const qrY = bY - qrSize;
+  page.drawImage(qrCodeImage, {
+    x: qrX, y: qrY, width: qrSize, height: qrSize,
+  });
+
+  // Numbered instructions to the right of QR
+  const instrX = qrX + qrSize + 10;
+  let instrY = bY - 6;
+  const circleR = 6;
+
+  // Instruction items
+  const instructions = [
+    { num: "1", lines: ["Escaneie o QR Code ou", "acesse: docmedonline.lovable.app"] },
+    { num: "2", lines: ["Se solicitado, clique em", "\"Validar Documento\""] },
+    { num: "3", lines: ["Confira se as informacoes", "batem com o atestado"] },
+  ];
+
+  for (const instr of instructions) {
+    // Green circle with number
+    page.drawCircle({
+      x: instrX + circleR,
+      y: instrY - 1,
+      size: circleR,
       color: green,
     });
-    linkY -= 8;
+    page.drawText(instr.num, {
+      x: instrX + circleR - 2.5,
+      y: instrY - 4.5,
+      size: 7,
+      font: helveticaBold,
+      color: rgb(1, 1, 1),
+    });
+
+    // Text lines
+    let lineY = instrY - 1;
+    for (const line of instr.lines) {
+      page.drawText(line, {
+        x: instrX + circleR * 2 + 5,
+        y: lineY,
+        size: 6,
+        font: helvetica,
+        color: medGray,
+      });
+      lineY -= 8;
+    }
+    instrY -= 22;
   }
 
-  // ==========================================
-  // HORIZONTAL LINE below header
-  // ==========================================
-  const headerLineY = height - 140;
-  page.drawLine({
-    start: { x: marginLeft, y: headerLineY },
-    end: { x: marginRight, y: headerLineY },
-    thickness: 0.5,
-    color: rgb(0.85, 0.85, 0.85),
-  });
+  // =============================================
+  // PATIENT SECTION
+  // =============================================
+  let curY = height - 130;
 
-  // ==========================================
-  // PATIENT INFO
-  // ==========================================
-  let curY = headerLineY - 25;
-
+  // "Paciente:" label
   page.drawText("Paciente:", {
-    x: marginLeft, y: curY, size: 9, font: helvetica, color: medGray,
+    x: mL, y: curY, size: 10, font: helveticaBold, color: darkGray,
   });
-  curY -= 18;
+  curY -= 22;
 
+  // Patient name (large bold)
   page.drawText(removeAccents(nome), {
-    x: marginLeft, y: curY, size: 14, font: helveticaBold, color: darkGray,
+    x: mL, y: curY, size: 16, font: helveticaBold, color: black,
   });
-  curY -= 20;
+  curY -= 24;
 
-  const col1 = marginLeft;
-  const col2 = 200;
-  const col3 = 330;
+  // Three columns: CPF | Nascimento | Emissão
+  const col1 = mL;
+  const col2 = mL + 150;
+  const col3 = mL + 290;
 
+  // Labels
   page.drawText("CPF do Paciente:", {
-    x: col1, y: curY, size: 7.5, font: helvetica, color: lightGray,
+    x: col1, y: curY, size: 8, font: helveticaBold, color: labelGray,
   });
   page.drawText("Nascimento:", {
-    x: col2, y: curY, size: 7.5, font: helvetica, color: lightGray,
+    x: col2, y: curY, size: 8, font: helveticaBold, color: labelGray,
   });
   page.drawText(removeAccents("Emissao:"), {
-    x: col3, y: curY, size: 7.5, font: helvetica, color: lightGray,
+    x: col3, y: curY, size: 8, font: helveticaBold, color: labelGray,
   });
   curY -= 14;
 
+  // Values
   page.drawText(cpf, {
     x: col1, y: curY, size: 9, font: helvetica, color: darkGray,
   });
@@ -280,76 +295,83 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
   });
   curY -= 18;
 
+  // Endereço label
   page.drawText(removeAccents("Endereco:"), {
-    x: col1, y: curY, size: 7.5, font: helvetica, color: lightGray,
+    x: col1, y: curY, size: 8, font: helveticaBold, color: labelGray,
   });
   curY -= 14;
 
-  page.drawText(removeAccents(endereco), {
-    x: col1, y: curY, size: 8, font: helvetica, color: darkGray,
-  });
-  curY -= 30;
+  // Endereço value
+  const endLines = wrapText(endereco, helvetica, 9, cW);
+  for (const line of endLines) {
+    page.drawText(line, {
+      x: col1, y: curY, size: 9, font: helvetica, color: darkGray,
+    });
+    curY -= 13;
+  }
+  curY -= 15;
 
-  // ==========================================
-  // HORIZONTAL LINE
-  // ==========================================
+  // =============================================
+  // HORIZONTAL SEPARATOR (thick dark line like reference)
+  // =============================================
   page.drawLine({
-    start: { x: marginLeft, y: curY },
-    end: { x: marginRight, y: curY },
-    thickness: 0.5,
-    color: rgb(0.85, 0.85, 0.85),
-  });
-  curY -= 40;
-
-  // ==========================================
-  // TITLE: "Atestado Medico"
-  // ==========================================
-  const title = removeAccents("Atestado Medico");
-  const titleSize = 22;
-  const titleWidth = helveticaBold.widthOfTextAtSize(title, titleSize);
-  page.drawText(title, {
-    x: (width - titleWidth) / 2,
-    y: curY,
-    size: titleSize,
-    font: helveticaBold,
-    color: medGray,
+    start: { x: mL, y: curY },
+    end: { x: mR, y: curY },
+    thickness: 1.2,
+    color: lineGray,
   });
   curY -= 50;
 
-  // ==========================================
-  // CID
-  // ==========================================
-  page.drawText(`CID: ${cid}`, {
-    x: marginLeft, y: curY, size: 11, font: helveticaBold, color: darkGray,
+  // =============================================
+  // TITLE: "Atestado Medico" (centered, large bold)
+  // =============================================
+  const title = removeAccents("Atestado Medico");
+  const titleSize = 22;
+  const titleW = helveticaBold.widthOfTextAtSize(title, titleSize);
+  page.drawText(title, {
+    x: (width - titleW) / 2,
+    y: curY,
+    size: titleSize,
+    font: helveticaBold,
+    color: black,
   });
-  curY -= 30;
+  curY -= 40;
 
-  // ==========================================
+  // =============================================
+  // CID (bold, left-aligned)
+  // =============================================
+  page.drawText(`CID: ${cid}`, {
+    x: mL, y: curY, size: 12, font: helveticaBold, color: black,
+  });
+  curY -= 28;
+
+  // =============================================
   // BODY TEXT
-  // ==========================================
+  // =============================================
   const bodyText = removeAccents(
-    `Esteve sob cuidados profissionais no dia ${dataInicio} e devera permanecer em repouso a partir de hoje (${dataInicio}) por ${diasAfastamento} dia(s).`
+    `Esteve sob cuidados profissionais no dia ${dataInicio} e Devera permanecer em repouso a partir de hoje (${dataInicio}) por ${diasAfastamento} dia(s).`
   );
-  const bodyLines = wrapText(bodyText, helvetica, 10, contentWidth);
+  const bodyLines = wrapText(bodyText, helvetica, 10.5, cW);
   for (const line of bodyLines) {
     page.drawText(line, {
-      x: marginLeft, y: curY, size: 10, font: helvetica, color: darkGray,
+      x: mL, y: curY, size: 10.5, font: helvetica, color: darkGray,
     });
     curY -= 16;
   }
 
-  // ==========================================
-  // BOTTOM SECTION: Footer image (replaces old text)
-  // ==========================================
+  // =============================================
+  // FOOTER SECTION: Use the uploaded footer image
+  // =============================================
   const footerDims = footerLogo.scale(1);
-  const footerTargetW = contentWidth;
-  const footerScale2 = footerTargetW / footerDims.width;
+  const footerTargetW = cW * 0.95;
+  const footerScl = footerTargetW / footerDims.width;
   const footerW = footerTargetW;
-  const footerH = footerDims.height * footerScale2;
-  const footerY = 40;
+  const footerH = footerDims.height * footerScl;
+  const footerX = mL + (cW - footerW) / 2;
+  const footerY = 35;
 
   page.drawImage(footerLogo, {
-    x: marginLeft,
+    x: footerX,
     y: footerY,
     width: footerW,
     height: footerH,
