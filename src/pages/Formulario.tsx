@@ -3,6 +3,7 @@ import logoImg from "@/assets/logo.png";
 import modeloAtestadoImg from "@/assets/modelo-atestado.png";
 import { Link, useNavigate } from "react-router-dom";
 import UnidadeMedicaStep from "@/components/form/UnidadeMedicaStep";
+import EnderecoStep from "@/components/form/EnderecoStep";
 
 const tiposAtestado = [
   "Atestado para Trabalho",
@@ -170,32 +171,7 @@ const Formulario = () => {
         );
       case 6:
         return (
-          <div>
-            <h2 className="text-2xl font-bold text-foreground mb-4">Endereço Completo</h2>
-            <p className="text-muted-foreground mb-4">📍 Informe seu endereço completo que constará no atestado</p>
-            <div className="space-y-4">
-              {[
-                { label: "CEP:", field: "cep", placeholder: "Digite o CEP" },
-                { label: "Estado (UF):", field: "estado" },
-                { label: "Cidade:", field: "cidade" },
-                { label: "Rua/Logradouro:", field: "rua" },
-                { label: "Número:", field: "numero" },
-                { label: "Bairro:", field: "bairro" },
-                { label: "Complemento (opcional):", field: "complemento" },
-              ].map((f) => (
-                <div key={f.field}>
-                  <label className="block text-foreground font-medium mb-1">{f.label}</label>
-                  <input
-                    type="text"
-                    value={(formData as any)[f.field]}
-                    onChange={(e) => updateField(f.field, e.target.value)}
-                    placeholder={f.placeholder || ""}
-                    className="w-full border border-input rounded-lg p-3 bg-card text-foreground"
-                  />
-                </div>
-              ))}
-            </div>
-          </div>
+          <EnderecoStep formData={formData} updateField={updateField} />
         );
       case 7:
         return (
