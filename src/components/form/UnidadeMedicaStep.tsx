@@ -30,21 +30,31 @@ const loadCallbacks: (() => void)[] = [];
 
 function loadGoogleMapsScript(): Promise<void> {
   if (scriptLoaded && window.google?.maps?.places) return Promise.resolve();
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     if (scriptLoading) {
       loadCallbacks.push(resolve);
       return;
     }
     scriptLoading = true;
+    const timeout = setTimeout(() => {
+      scriptLoading = false;
+      reject(new Error("Timeout ao carregar Google Maps"));
+    }, 10000);
     const script = document.createElement("script");
     script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places`;
     script.async = true;
     script.onload = () => {
+      clearTimeout(timeout);
       scriptLoaded = true;
       scriptLoading = false;
       resolve();
       loadCallbacks.forEach((cb) => cb());
       loadCallbacks.length = 0;
+    };
+    script.onerror = () => {
+      clearTimeout(timeout);
+      scriptLoading = false;
+      reject(new Error("Erro ao carregar Google Maps"));
     };
     document.head.appendChild(script);
   });
