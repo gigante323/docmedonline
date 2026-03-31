@@ -52,6 +52,8 @@ const Formulario = () => {
     bairro: "",
     complemento: "",
     tipoEstabelecimento: "todos",
+    unidadeSelecionada: "",
+    unidadeNome: "",
   });
 
   const navigate = useNavigate();
