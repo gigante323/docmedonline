@@ -1,11 +1,19 @@
 import { useState, useMemo, useRef } from "react";
-import { useSearchParams, Link } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { Copy, QrCode, Smartphone, HelpCircle, Upload, Download, CheckCircle, Loader2 } from "lucide-react";
-import qrcodePix from "@/assets/qrcode-pix.png";
+import { QRCodeSVG } from "qrcode.react";
 import pixLogo from "@/assets/pix.svg";
 import googlePayLogo from "@/assets/googlepay.png";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { generatePixPayload } from "@/lib/pix-payload";
+
+// ===== CONFIGURE SUA CHAVE PIX AQUI =====
+const PIX_CONFIG = {
+  pixKey: "a1b2c3d4-e5f6-7890-abcd-ef1234567890", // Sua chave PIX aleatória
+  merchantName: "MEDICINA ONLINE BRASIL",
+  merchantCity: "SAO PAULO",
+};
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
@@ -24,7 +32,19 @@ const Pagamento = () => {
   const [generating, setGenerating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const pixKey = "00020126580014br.gov.bcb.pix0136a1b2c3d4-e5f6-7890-abcd-ef1234567890520400005303986540529.905802BR5925MEDICINA ONLINE BRASIL6009SAO PAULO62140510ATESTMED0163041A2B";
+  // Generate PIX payload and QR code dynamically
+  const valorNumerico = useMemo(() => {
+    return parseFloat(valor.replace(",", ".")) || 29.9;
+  }, [valor]);
+
+  const pixPayload = useMemo(() => {
+    return generatePixPayload({
+      ...PIX_CONFIG,
+      amount: valorNumerico,
+      description: "Atestado Medico",
+      txId: orderId ? orderId.substring(0, 25) : "ATESTMED01",
+    });
+  }, [valorNumerico, orderId]);
 
   const vencimento = useMemo(() => {
     const now = new Date();
@@ -38,9 +58,9 @@ const Pagamento = () => {
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(pixKey);
+      await navigator.clipboard.writeText(pixPayload);
       setCopied(true);
-      toast({ title: "Chave Pix copiada!", description: "Cole no app do seu banco." });
+      toast({ title: "Pix Copia e Cola copiado!", description: "Cole no app do seu banco." });
       setTimeout(() => setCopied(false), 3000);
     } catch {
       toast({ title: "Erro ao copiar", description: "Tente copiar manualmente.", variant: "destructive" });
@@ -89,9 +109,9 @@ const Pagamento = () => {
         .from("receipts")
         .getPublicUrl(fileName);
 
-      await supabase
+      await (supabase
         .from("orders")
-        .update({ receipt_url: urlData.publicUrl, status: "receipt_uploaded" } as Record<string, unknown>)
+        .update({ receipt_url: urlData.publicUrl, status: "receipt_uploaded" }) as any)
         .eq("id", orderId);
 
       setReceiptUploaded(true);
@@ -110,7 +130,6 @@ const Pagamento = () => {
     setGenerating(true);
 
     try {
-      // Generate certificate PDF
       const { data, error } = await supabase.functions.invoke("generate-certificate", {
         body: { orderId },
       });
@@ -171,21 +190,32 @@ const Pagamento = () => {
               Use o app de seu banco ou carteira digital para escanear o código QR abaixo:
             </p>
 
+            {/* QR Code gerado dinamicamente */}
             <div className="flex justify-center mb-6">
-              <img
-                src={qrcodePix}
-                alt="QR Code PIX"
-                className="w-48 h-48 md:w-56 md:h-56"
-                width={224}
-                height={224}
-              />
+              <div className="bg-white p-4 rounded-xl inline-block">
+                <QRCodeSVG
+                  value={pixPayload}
+                  size={224}
+                  level="M"
+                  includeMargin={false}
+                />
+              </div>
+            </div>
+
+            {/* Pix Copia e Cola */}
+            <div className="mb-4">
+              <p className="text-muted-foreground text-xs mb-2">Pix Copia e Cola:</p>
+              <div className="bg-muted rounded-lg p-3 text-xs text-foreground break-all font-mono max-h-20 overflow-y-auto">
+                {pixPayload}
+              </div>
             </div>
 
             <button
               onClick={handleCopy}
-              className="w-full py-3.5 rounded-lg bg-primary text-primary-foreground font-bold text-sm tracking-wide hover:opacity-90 transition-opacity"
+              className="w-full py-3.5 rounded-lg bg-primary text-primary-foreground font-bold text-sm tracking-wide hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
             >
-              {copied ? "✓ COPIADO!" : "COPIAR CHAVE PIX"}
+              <Copy className="w-4 h-4" />
+              {copied ? "✓ COPIADO!" : "COPIAR PIX COPIA E COLA"}
             </button>
 
             {!paymentConfirmed && (
@@ -356,7 +386,6 @@ const Pagamento = () => {
               </a>
             </p>
           </div>
-          {/* Pagamento seguro via */}
           <div className="mt-6 flex items-center justify-center gap-2">
             <span className="text-muted-foreground text-sm">Pagamento seguro via</span>
             <img src={googlePayLogo} alt="Google Pay" className="h-6" />
