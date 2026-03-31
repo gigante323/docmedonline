@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import { PDFDocument, rgb, StandardFonts } from "npm:pdf-lib@1.17.1";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -24,39 +25,83 @@ function formatCEP(cep: string): string {
 }
 
 const cidMap: Record<string, string> = {
-  "Gripe": "J11", "Infecção Viral(Virose)": "B34.9", "Dengue": "A90",
-  "Lombalgia(Dor Lombar)": "M54.5", "COVID-19": "U07.1", "Hipertensão": "I10",
-  "Diabetes": "E14", "Infecção urinária": "N39.0", "Sinusite": "J32.9",
-  "Bronquite": "J40", "Asma": "J45.9", "Amigdalite": "J03.9",
-  "Gastrite": "K29.7", "Enxaqueca": "G43.9", "Alergia respiratória": "J30.4",
-  "Conjuntivite": "H10.9", "Otite": "H66.9", "Hepatite A": "B15.9",
-  "Cistite": "N30.9", "Zika vírus": "A92.5", "Chikungunya": "A92.0",
-  "Diarreia infecciosa": "A09", "Aptidão para Piscina": "Z02.8",
+  "Gripe": "J11",
+  "Infecção Viral(Virose)": "B34.9",
+  "Dengue": "A90",
+  "Lombalgia(Dor Lombar)": "M54.5",
+  "COVID-19": "U07.1",
+  "Hipertensão": "I10",
+  "Diabetes": "E14",
+  "Infecção urinária": "N39.0",
+  "Sinusite": "J32.9",
+  "Bronquite": "J40",
+  "Asma": "J45.9",
+  "Amigdalite": "J03.9",
+  "Gastrite": "K29.7",
+  "Enxaqueca": "G43.9",
+  "Alergia respiratória": "J30.4",
+  "Conjuntivite": "H10.9",
+  "Otite": "H66.9",
+  "Hepatite A": "B15.9",
+  "Cistite": "N30.9",
+  "Zika vírus": "A92.5",
+  "Chikungunya": "A92.0",
+  "Diarreia infecciosa": "A09",
+  "Aptidão para Piscina": "Z02.8",
 };
 
-const TEMPLATE_URL = "https://qiojrnqmvutuwxlnjgje.supabase.co/storage/v1/object/public/certificates/template_atestado.jpg";
+const STORAGE_BASE = "https://qiojrnqmvutuwxlnjgje.supabase.co/storage/v1/object/public/certificates";
 
-function esc(text: string): string {
-  return text
-    .replace(/\\/g, "\\\\")
-    .replace(/\(/g, "\\(")
-    .replace(/\)/g, "\\)")
-    .replace(/ã/g, "\\343").replace(/Ã/g, "\\303")
-    .replace(/á/g, "\\341").replace(/Á/g, "\\301")
-    .replace(/à/g, "\\340").replace(/À/g, "\\300")
-    .replace(/â/g, "\\342").replace(/Â/g, "\\302")
-    .replace(/é/g, "\\351").replace(/É/g, "\\311")
-    .replace(/ê/g, "\\352").replace(/Ê/g, "\\312")
-    .replace(/í/g, "\\355").replace(/Í/g, "\\315")
-    .replace(/ó/g, "\\363").replace(/Ó/g, "\\323")
-    .replace(/ô/g, "\\364").replace(/Ô/g, "\\324")
-    .replace(/õ/g, "\\365").replace(/Õ/g, "\\325")
-    .replace(/ú/g, "\\372").replace(/Ú/g, "\\332")
-    .replace(/ç/g, "\\347").replace(/Ç/g, "\\307")
-    .replace(/ü/g, "\\374").replace(/Ü/g, "\\334");
+// Remove accents for PDF text (Helvetica doesn't support them well)
+function removeAccents(str: string): string {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
-function generatePDF(order: Record<string, unknown>, templateBytes: Uint8Array): Uint8Array {
+async function fetchImage(url: string): Promise<Uint8Array> {
+  const resp = await fetch(url);
+  if (!resp.ok) throw new Error(`Failed to fetch image: ${url}`);
+  return new Uint8Array(await resp.arrayBuffer());
+}
+
+// Word wrap helper
+function wrapText(text: string, font: any, fontSize: number, maxWidth: number): string[] {
+  const words = text.split(" ");
+  const lines: string[] = [];
+  let currentLine = "";
+
+  for (const word of words) {
+    const test = currentLine ? `${currentLine} ${word}` : word;
+    const width = font.widthOfTextAtSize(removeAccents(test), fontSize);
+    if (width > maxWidth && currentLine) {
+      lines.push(currentLine);
+      currentLine = word;
+    } else {
+      currentLine = test;
+    }
+  }
+  if (currentLine) lines.push(currentLine);
+  return lines;
+}
+
+async function generatePDF(order: Record<string, unknown>): Promise<Uint8Array> {
+  const pdfDoc = await PDFDocument.create();
+  const page = pdfDoc.addPage([595.28, 841.89]); // A4
+  const { width, height } = page.getSize();
+
+  // Load fonts
+  const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
+  const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
+
+  // Load logo images
+  const [headerLogoBytes, icpLogoBytes] = await Promise.all([
+    fetchImage(`${STORAGE_BASE}/logo_header.png`),
+    fetchImage(`${STORAGE_BASE}/icp_brasil_logo.png`),
+  ]);
+
+  const headerLogo = await pdfDoc.embedPng(headerLogoBytes);
+  const icpLogo = await pdfDoc.embedPng(icpLogoBytes);
+
+  // Extract order data
   const nome = String(order.nome_completo || "").toUpperCase();
   const cpf = formatCPF(String(order.cpf || ""));
   const dataNasc = formatDateBR(String(order.data_nascimento || ""));
@@ -64,149 +109,316 @@ function generatePDF(order: Record<string, unknown>, templateBytes: Uint8Array):
   const diasAfastamento = Number(order.dias_afastamento || 1);
   const doenca = String(order.doenca || "");
   const cid = cidMap[doenca] || "Z76.0";
-  const enderecoPaciente = `${order.rua}, ${order.numero}${order.complemento ? " - " + order.complemento : ""} - ${order.bairro}, ${order.cidade} - ${order.estado}, ${formatCEP(String(order.cep || ""))}`;
+  const endereco = removeAccents(
+    `${order.rua}, ${order.numero}${order.complemento ? " - " + order.complemento : ""} - ${order.bairro}, ${order.cidade} - ${order.estado}, ${formatCEP(String(order.cep || ""))}`
+  );
 
   const now = new Date();
   const emissaoDate = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
   const emissaoTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
   const emissao = `${emissaoDate} - ${emissaoTime}`;
 
-  const pageWidth = 595.28;
-  const pageHeight = 841.89;
-  const imgW = 1190;
-  const imgH = 1684;
+  const marginLeft = 50;
+  const marginRight = width - 50;
+  const darkGray = rgb(0.2, 0.2, 0.2);
+  const medGray = rgb(0.4, 0.4, 0.4);
+  const lightGray = rgb(0.6, 0.6, 0.6);
+  const green = rgb(0.22, 0.63, 0.42);
+  const white = rgb(1, 1, 1);
 
-  // All text overlay commands
-  const cmds: string[] = [];
+  // ==========================================
+  // HEADER: Logo top-left
+  // ==========================================
+  const logoScale = 0.18;
+  const logoW = 800 * logoScale;
+  const logoH = 512 * logoScale;
+  page.drawImage(headerLogo, {
+    x: marginLeft,
+    y: height - 40 - logoH,
+    width: logoW,
+    height: logoH,
+  });
 
-  // Draw template image as full-page background
-  cmds.push(`q ${pageWidth} 0 0 ${pageHeight} 0 0 cm /Im1 Do Q`);
+  // ==========================================
+  // TOP-RIGHT: Green QR validation box
+  // ==========================================
+  const boxW = 170;
+  const boxH = 130;
+  const boxX = marginRight - boxW;
+  const boxY = height - 30 - boxH;
 
-  // Helper: white rectangle to cover template data, then overlay new text
-  function whiteRect(x: number, y: number, w: number, h: number) {
-    cmds.push(`1 1 1 rg ${x} ${y} ${w} ${h} re f`);
+  // Green background
+  page.drawRectangle({
+    x: boxX,
+    y: boxY,
+    width: boxW,
+    height: boxH,
+    color: rgb(0.92, 0.97, 0.93),
+    borderColor: rgb(0.8, 0.9, 0.82),
+    borderWidth: 1,
+  });
+
+  // QR box text
+  const qrTexts = [
+    "Voce sabia que pode",
+    "validar esse mesmo",
+    "Atestado no seu celular?",
+  ];
+  let qrY = boxY + boxH - 18;
+  for (const line of qrTexts) {
+    page.drawText(line, {
+      x: boxX + 10,
+      y: qrY,
+      size: 7.5,
+      font: helveticaBold,
+      color: darkGray,
+    });
+    qrY -= 11;
   }
 
-  function addText(text: string, x: number, y: number, size: number, font = "/F1") {
-    cmds.push(`BT ${font} ${size} Tf ${x} ${y} Td (${esc(text)}) Tj ET`);
-  }
-
-  // ---- Cover and replace: Patient Name ----
-  whiteRect(48, 596, 280, 20);
-  addText(nome, 50, 600, 12, "/F2");
-
-  // ---- Cover and replace: CPF ----
-  whiteRect(48, 568, 140, 16);
-  addText(cpf, 50, 571, 9, "/F1");
-
-  // ---- Cover and replace: Nascimento ----
-  whiteRect(208, 568, 100, 16);
-  addText(dataNasc, 210, 571, 9, "/F1");
-
-  // ---- Cover and replace: Emissão ----
-  whiteRect(345, 568, 200, 16);
-  addText(emissao, 347, 571, 9, "/F1");
-
-  // ---- Cover and replace: Endereço ----
-  whiteRect(48, 540, 400, 18);
-  addText(enderecoPaciente, 107, 544, 8.5, "/F1");
-
-  // ---- Cover and replace: CID ----
-  whiteRect(80, 408, 100, 18);
-  addText(`CID: ${cid}`, 50, 411, 11, "/F2");
-
-  // ---- Cover and replace: Body text ----
-  whiteRect(48, 350, 500, 50);
-  const bodyText = `Esteve sob cuidados profissionais no dia ${dataInicio} e devera permanecer em repouso a partir de hoje (${dataInicio}) por ${diasAfastamento} dia(s).`;
-
-  // Word wrap
-  const maxChars = 90;
-  const words = bodyText.split(" ");
-  let currentLine = "";
-  let bodyY = 385;
-  for (const word of words) {
-    const test = currentLine ? currentLine + " " + word : word;
-    if (test.length > maxChars && currentLine.length > 0) {
-      addText(currentLine, 50, bodyY, 9.5, "/F1");
-      bodyY -= 14;
-      currentLine = word;
-    } else {
-      currentLine = test;
+  // QR instructions
+  const qrInstructions = [
+    "Escaneie o QR Code ou",
+    "acesse: valida-unimed.online",
+    "",
+    "Se solicitado, clique em 'Validar Documento'",
+    "",
+    "Confira se as informacoes batem",
+    "com o atestado apresentado",
+  ];
+  qrY -= 5;
+  for (const line of qrInstructions) {
+    if (line) {
+      page.drawText(line, {
+        x: boxX + 10,
+        y: qrY,
+        size: 5.5,
+        font: helvetica,
+        color: green,
+      });
     }
-  }
-  if (currentLine) {
-    addText(currentLine, 50, bodyY, 9.5, "/F1");
+    qrY -= 9;
   }
 
-  // Build PDF
-  const stream = cmds.join("\n");
-  const streamBytes = new TextEncoder().encode(stream);
+  // ==========================================
+  // HORIZONTAL LINE below header
+  // ==========================================
+  const headerLineY = height - 140;
+  page.drawLine({
+    start: { x: marginLeft, y: headerLineY },
+    end: { x: marginRight, y: headerLineY },
+    thickness: 0.5,
+    color: rgb(0.85, 0.85, 0.85),
+  });
 
-  // PDF structure with image XObject
-  const parts: Uint8Array[] = [];
-  let currentOffset = 0;
-  const offsets: number[] = [];
+  // ==========================================
+  // PATIENT INFO
+  // ==========================================
+  let curY = headerLineY - 25;
 
-  function pushBytes(data: Uint8Array) {
-    parts.push(data);
-    currentOffset += data.length;
+  // "Paciente:"
+  page.drawText("Paciente:", {
+    x: marginLeft,
+    y: curY,
+    size: 9,
+    font: helvetica,
+    color: medGray,
+  });
+  curY -= 18;
+
+  // Patient Name
+  page.drawText(removeAccents(nome), {
+    x: marginLeft,
+    y: curY,
+    size: 14,
+    font: helveticaBold,
+    color: darkGray,
+  });
+  curY -= 20;
+
+  // Labels row: CPF | Nascimento | Emissao
+  const col1 = marginLeft;
+  const col2 = 200;
+  const col3 = 330;
+
+  page.drawText("CPF do Paciente:", {
+    x: col1, y: curY, size: 7.5, font: helvetica, color: lightGray,
+  });
+  page.drawText("Nascimento:", {
+    x: col2, y: curY, size: 7.5, font: helvetica, color: lightGray,
+  });
+  page.drawText(removeAccents("Emissao:"), {
+    x: col3, y: curY, size: 7.5, font: helvetica, color: lightGray,
+  });
+  curY -= 14;
+
+  // Values row
+  page.drawText(cpf, {
+    x: col1, y: curY, size: 9, font: helvetica, color: darkGray,
+  });
+  page.drawText(dataNasc, {
+    x: col2, y: curY, size: 9, font: helvetica, color: darkGray,
+  });
+  page.drawText(emissao, {
+    x: col3, y: curY, size: 9, font: helvetica, color: darkGray,
+  });
+  curY -= 18;
+
+  // Endereco
+  page.drawText(removeAccents("Endereco:"), {
+    x: col1, y: curY, size: 7.5, font: helvetica, color: lightGray,
+  });
+  curY -= 14;
+
+  page.drawText(removeAccents(endereco), {
+    x: col1, y: curY, size: 8, font: helvetica, color: darkGray,
+  });
+  curY -= 30;
+
+  // ==========================================
+  // HORIZONTAL LINE
+  // ==========================================
+  page.drawLine({
+    start: { x: marginLeft, y: curY },
+    end: { x: marginRight, y: curY },
+    thickness: 0.5,
+    color: rgb(0.85, 0.85, 0.85),
+  });
+  curY -= 40;
+
+  // ==========================================
+  // TITLE: "Atestado Medico"
+  // ==========================================
+  const title = removeAccents("Atestado Medico");
+  const titleSize = 22;
+  const titleWidth = helveticaBold.widthOfTextAtSize(title, titleSize);
+  page.drawText(title, {
+    x: (width - titleWidth) / 2,
+    y: curY,
+    size: titleSize,
+    font: helveticaBold,
+    color: medGray,
+  });
+  curY -= 50;
+
+  // ==========================================
+  // CID
+  // ==========================================
+  page.drawText(`CID: ${cid}`, {
+    x: marginLeft,
+    y: curY,
+    size: 11,
+    font: helveticaBold,
+    color: darkGray,
+  });
+  curY -= 30;
+
+  // ==========================================
+  // BODY TEXT
+  // ==========================================
+  const bodyText = removeAccents(
+    `Esteve sob cuidados profissionais no dia ${dataInicio} e devera permanecer em repouso a partir de hoje (${dataInicio}) por ${diasAfastamento} dia(s).`
+  );
+  const bodyLines = wrapText(bodyText, helvetica, 10, marginRight - marginLeft);
+  for (const line of bodyLines) {
+    page.drawText(line, {
+      x: marginLeft,
+      y: curY,
+      size: 10,
+      font: helvetica,
+      color: darkGray,
+    });
+    curY -= 16;
   }
-  function pushStr(str: string) {
-    pushBytes(new TextEncoder().encode(str));
+
+  // ==========================================
+  // BOTTOM SECTION
+  // ==========================================
+  const bottomY = 140;
+
+  // ICP Brasil logo
+  const icpScale = 0.07;
+  const icpW = 512 * icpScale;
+  const icpH = 512 * icpScale;
+  page.drawImage(icpLogo, {
+    x: marginLeft,
+    y: bottomY - 10,
+    width: icpW,
+    height: icpH,
+  });
+
+  // Digital signature text
+  const sigTexts = [
+    "ESTE DOCUMENTO FOI ASSINADO DIGITALMENTE COM CERTIFICADO DIGITAL PADRAO",
+    removeAccents("ICP-BRASIL AMPARADO PELA MEDIDA PROVISORIA 2200-2/2001"),
+  ];
+  let sigY = bottomY + icpH - 15;
+  for (const t of sigTexts) {
+    page.drawText(t, {
+      x: marginLeft + icpW + 10,
+      y: sigY,
+      size: 5.5,
+      font: helveticaBold,
+      color: darkGray,
+    });
+    sigY -= 9;
   }
 
-  pushStr("%PDF-1.4\n%\xFF\xFF\xFF\xFF\n");
+  // Horizontal line
+  const footerLineY = bottomY - 20;
+  page.drawLine({
+    start: { x: marginLeft, y: footerLineY },
+    end: { x: marginRight, y: footerLineY },
+    thickness: 0.5,
+    color: rgb(0.85, 0.85, 0.85),
+  });
 
-  // Obj 1: Catalog
-  offsets.push(currentOffset);
-  pushStr("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
+  // Doctor info
+  const doctorText = "Dr(a). CIBELE NAVARRO DE SOUZA  |  CRM 60647  SP";
+  const doctorWidth = helveticaBold.widthOfTextAtSize(doctorText, 8);
+  page.drawText(doctorText, {
+    x: (width - doctorWidth) / 2,
+    y: footerLineY - 18,
+    size: 8,
+    font: helveticaBold,
+    color: darkGray,
+  });
 
-  // Obj 2: Pages
-  offsets.push(currentOffset);
-  pushStr("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+  // Clinic address
+  const clinicAddr = "Rua Parana, 191 - Vila Matias - Santos/SP. CEP: 11.075-300";
+  const clinicAddrWidth = helvetica.widthOfTextAtSize(clinicAddr, 7);
+  page.drawText(clinicAddr, {
+    x: (width - clinicAddrWidth) / 2,
+    y: footerLineY - 30,
+    size: 7,
+    font: helvetica,
+    color: medGray,
+  });
 
-  // Obj 3: Page
-  offsets.push(currentOffset);
-  pushStr(`3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${pageWidth} ${pageHeight}] /Contents 7 0 R /Resources << /Font << /F1 4 0 R /F2 5 0 R >> /XObject << /Im1 6 0 R >> >> >>\nendobj\n`);
+  const phone = "Telefone: (13) 3202-6900";
+  const phoneWidth = helvetica.widthOfTextAtSize(phone, 7);
+  page.drawText(phone, {
+    x: (width - phoneWidth) / 2,
+    y: footerLineY - 42,
+    size: 7,
+    font: helvetica,
+    color: medGray,
+  });
 
-  // Obj 4: Helvetica
-  offsets.push(currentOffset);
-  pushStr("4 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>\nendobj\n");
+  // Disclaimer
+  const disclaimer = removeAccents(
+    "A exibicao do CID no atestado medico foi solicitada pelo paciente (ou representante legal), conforme Art. 5o CFM 1658/02."
+  );
+  const disclaimerWidth = helvetica.widthOfTextAtSize(disclaimer, 5.5);
+  page.drawText(disclaimer, {
+    x: (width - disclaimerWidth) / 2,
+    y: footerLineY - 60,
+    size: 5.5,
+    font: helvetica,
+    color: lightGray,
+  });
 
-  // Obj 5: Helvetica-Bold
-  offsets.push(currentOffset);
-  pushStr("5 0 obj\n<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>\nendobj\n");
-
-  // Obj 6: Image XObject (template background)
-  offsets.push(currentOffset);
-  pushStr(`6 0 obj\n<< /Type /XObject /Subtype /Image /Width ${imgW} /Height ${imgH} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${templateBytes.length} >>\nstream\n`);
-  pushBytes(templateBytes);
-  pushStr("\nendstream\nendobj\n");
-
-  // Obj 7: Content stream (text overlays)
-  offsets.push(currentOffset);
-  pushStr(`7 0 obj\n<< /Length ${streamBytes.length} >>\nstream\n`);
-  pushBytes(streamBytes);
-  pushStr("\nendstream\nendobj\n");
-
-  // Cross-reference table
-  const xrefOffset = currentOffset;
-  const objCount = 7;
-  pushStr(`xref\n0 ${objCount + 1}\n0000000000 65535 f \n`);
-  for (const offset of offsets) {
-    pushStr(`${String(offset).padStart(10, "0")} 00000 n \n`);
-  }
-  pushStr(`trailer\n<< /Size ${objCount + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`);
-
-  // Combine
-  const totalLen = parts.reduce((s, p) => s + p.length, 0);
-  const result = new Uint8Array(totalLen);
-  let pos = 0;
-  for (const part of parts) {
-    result.set(part, pos);
-    pos += part.length;
-  }
-  return result;
+  return await pdfDoc.save();
 }
 
 Deno.serve(async (req: Request) => {
@@ -242,15 +454,8 @@ Deno.serve(async (req: Request) => {
       );
     }
 
-    // Fetch template image
-    const templateResp = await fetch(TEMPLATE_URL);
-    if (!templateResp.ok) {
-      throw new Error("Failed to fetch template image");
-    }
-    const templateBytes = new Uint8Array(await templateResp.arrayBuffer());
-
     // Generate PDF
-    const pdfBytes = generatePDF(order, templateBytes);
+    const pdfBytes = await generatePDF(order);
 
     // Upload
     const fileName = `atestado_${orderId}.pdf`;
@@ -285,7 +490,7 @@ Deno.serve(async (req: Request) => {
   } catch (err) {
     console.error("Error:", err);
     return new Response(
-      JSON.stringify({ error: "Internal server error" }),
+      JSON.stringify({ error: "Internal server error", details: String(err) }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   }
