@@ -67,9 +67,13 @@ serve(async (req) => {
 
     const results = (data.results || []).slice(0, 15).map((r: Record<string, unknown>) => {
       const types = (r.types as string[]) || [];
-      let category = 'outros';
-      if (types.includes('hospital')) category = 'hospital';
-      else if (types.includes('doctor') || types.includes('health') || types.includes('physiotherapist') || types.includes('dentist')) category = 'clinica';
+      const nameStr = ((r.name as string) || '').toLowerCase();
+      let category = 'clinica'; // default to clinica
+      if (types.includes('hospital') || nameStr.includes('hospital') || nameStr.includes('pronto atendimento') || nameStr.includes('pronto-atendimento')) {
+        category = 'hospital';
+      } else if (nameStr.includes('centro de diagnóstico') || nameStr.includes('centro de diagnostico') || nameStr.includes('laboratório') || nameStr.includes('laboratorio') || nameStr.includes('administra') || nameStr.includes('seguros') || nameStr.includes('corretora')) {
+        category = 'clinica';
+      }
 
       return {
         name: r.name || 'Unidade',
