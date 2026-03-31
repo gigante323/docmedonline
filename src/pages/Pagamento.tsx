@@ -100,10 +100,6 @@ const Pagamento = () => {
               <span className="text-amber-700 font-medium text-sm">Aguardando pagamento...</span>
             </div>
 
-            <div className="mt-4 flex items-center justify-center gap-2">
-              <span className="text-muted-foreground text-sm">Pagamento seguro via</span>
-              <img src={googlePayLogo} alt="Google Pay" className="h-6" />
-            </div>
           </div>
         </div>
 
