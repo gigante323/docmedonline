@@ -1,10 +1,11 @@
 import { useState, useEffect } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ClipboardList, FileText, Shield, LogOut } from "lucide-react";
+import { ClipboardList, FileText, Shield, LogOut, Settings } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import AdminOrdersTab from "@/components/admin/AdminOrdersTab";
 import AdminDocumentsTab from "@/components/admin/AdminDocumentsTab";
+import AdminSettingsTab from "@/components/admin/AdminSettingsTab";
 import AdminLogin from "@/components/admin/AdminLogin";
 
 const Admin = () => {
@@ -68,6 +69,10 @@ const Admin = () => {
               <FileText className="w-4 h-4" />
               Documentos
             </TabsTrigger>
+            <TabsTrigger value="settings" className="flex items-center gap-2">
+              <Settings className="w-4 h-4" />
+              Configurações
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="orders">
@@ -76,6 +81,10 @@ const Admin = () => {
 
           <TabsContent value="documents">
             <AdminDocumentsTab />
+          </TabsContent>
+
+          <TabsContent value="settings">
+            <AdminSettingsTab />
           </TabsContent>
         </Tabs>
       </div>
