@@ -11,7 +11,7 @@ serve(async (req) => {
   }
 
   try {
-    const { query } = await req.json();
+    const { query, type } = await req.json();
 
     if (!query || typeof query !== 'string' || query.length > 200) {
       return new Response(
@@ -28,7 +28,12 @@ serve(async (req) => {
       );
     }
 
-    const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${apiKey}&language=pt-BR&region=br`;
+    // Build type filter
+    let typeParam = '';
+    if (type === 'hospital') typeParam = '&type=hospital';
+    else if (type === 'clinic') typeParam = '&type=doctor';
+
+    const url = `https://maps.googleapis.com/maps/api/place/textsearch/json?query=${encodeURIComponent(query)}&key=${apiKey}&language=pt-BR&region=br${typeParam}`;
 
     const response = await fetch(url);
     const data = await response.json();
@@ -40,11 +45,44 @@ serve(async (req) => {
       );
     }
 
-    const results = (data.results || []).slice(0, 10).map((r: Record<string, unknown>) => ({
-      name: r.name || 'Unidade',
-      address: r.formatted_address || '',
-      placeId: r.place_id || '',
-    }));
+    // Get place details for phone numbers
+    const placeIds = (data.results || []).slice(0, 15).map((r: Record<string, unknown>) => r.place_id);
+    
+    const detailPromises = placeIds.map(async (placeId: string) => {
+      try {
+        const detailUrl = `https://maps.googleapis.com/maps/api/place/details/json?place_id=${placeId}&fields=formatted_phone_number,international_phone_number&key=${apiKey}&language=pt-BR`;
+        const detailRes = await fetch(detailUrl);
+        const detailData = await detailRes.json();
+        return {
+          placeId,
+          phone: detailData.result?.formatted_phone_number || detailData.result?.international_phone_number || '',
+        };
+      } catch {
+        return { placeId, phone: '' };
+      }
+    });
+
+    const details = await Promise.all(detailPromises);
+    const phoneMap = new Map(details.map((d: { placeId: string; phone: string }) => [d.placeId, d.phone]));
+
+    const results = (data.results || []).slice(0, 15).map((r: Record<string, unknown>) => {
+      const types = (r.types as string[]) || [];
+      let category = 'outros';
+      if (types.includes('hospital')) category = 'hospital';
+      else if (types.includes('doctor') || types.includes('health') || types.includes('physiotherapist') || types.includes('dentist')) category = 'clinica';
+
+      return {
+        name: r.name || 'Unidade',
+        address: r.formatted_address || '',
+        placeId: r.place_id || '',
+        rating: r.rating || 0,
+        userRatingsTotal: r.user_ratings_total || 0,
+        phone: phoneMap.get(r.place_id as string) || '',
+        category,
+        lat: (r.geometry as Record<string, Record<string, number>>)?.location?.lat || 0,
+        lng: (r.geometry as Record<string, Record<string, number>>)?.location?.lng || 0,
+      };
+    });
 
     return new Response(
       JSON.stringify({ results }),
