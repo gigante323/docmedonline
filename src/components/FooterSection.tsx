@@ -1,4 +1,5 @@
 import { Shield, Lock, CheckCircle } from "lucide-react";
+import { Link } from "react-router-dom";
 
 const FooterSection = () => {
   return (
