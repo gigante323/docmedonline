@@ -14,7 +14,93 @@ export type Database = {
   }
   public: {
     Tables: {
-      [_ in never]: never
+      orders: {
+        Row: {
+          bairro: string
+          cep: string
+          cidade: string
+          complemento: string | null
+          cpf: string
+          created_at: string
+          data_inicio: string
+          data_nascimento: string
+          dias_afastamento: number
+          doenca: string
+          email: string
+          estado: string
+          horario_chegada: string
+          id: string
+          nome_completo: string
+          numero: string
+          pdf_url: string | null
+          receipt_url: string | null
+          rua: string
+          status: string
+          telefone: string
+          tipo_atestado: string
+          unidade_nome: string
+          unidade_place_id: string
+          updated_at: string
+          valor: number
+        }
+        Insert: {
+          bairro: string
+          cep: string
+          cidade: string
+          complemento?: string | null
+          cpf: string
+          created_at?: string
+          data_inicio: string
+          data_nascimento: string
+          dias_afastamento?: number
+          doenca: string
+          email: string
+          estado: string
+          horario_chegada: string
+          id?: string
+          nome_completo: string
+          numero: string
+          pdf_url?: string | null
+          receipt_url?: string | null
+          rua: string
+          status?: string
+          telefone: string
+          tipo_atestado: string
+          unidade_nome: string
+          unidade_place_id: string
+          updated_at?: string
+          valor: number
+        }
+        Update: {
+          bairro?: string
+          cep?: string
+          cidade?: string
+          complemento?: string | null
+          cpf?: string
+          created_at?: string
+          data_inicio?: string
+          data_nascimento?: string
+          dias_afastamento?: number
+          doenca?: string
+          email?: string
+          estado?: string
+          horario_chegada?: string
+          id?: string
+          nome_completo?: string
+          numero?: string
+          pdf_url?: string | null
+          receipt_url?: string | null
+          rua?: string
+          status?: string
+          telefone?: string
+          tipo_atestado?: string
+          unidade_nome?: string
+          unidade_place_id?: string
+          updated_at?: string
+          valor?: number
+        }
+        Relationships: []
+      }
     }
     Views: {
       [_ in never]: never
