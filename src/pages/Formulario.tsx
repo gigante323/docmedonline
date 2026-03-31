@@ -362,7 +362,7 @@ const Formulario = () => {
                 Os dados estão corretos
               </button>
               <button onClick={() => setStep(1)} className="form-nav-back px-8 bg-foreground/70 text-primary-foreground hover:bg-foreground/80">
-                Editar dados
+                Editar
               </button>
             </div>
           </div>
@@ -427,7 +427,7 @@ const Formulario = () => {
               disabled={!isStepComplete}
               className={`flex-1 rounded-xl py-3 px-6 font-bold text-primary-foreground transition-all ${isStepComplete ? "bg-primary hover:bg-primary/90 cursor-pointer" : "bg-muted-foreground/40 cursor-not-allowed opacity-60"}`}
             >
-              {step === 8 ? "Confirmar e Continuar" : "Próximo"}
+              Próximo
             </button>
           </div>
         )}
