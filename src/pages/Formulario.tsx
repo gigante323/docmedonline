@@ -53,6 +53,8 @@ const Formulario = () => {
     tipoEstabelecimento: "todos",
   });
 
+  const navigate = useNavigate();
+
   const updateField = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
