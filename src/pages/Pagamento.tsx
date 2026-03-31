@@ -3,6 +3,7 @@ import { useSearchParams, Link } from "react-router-dom";
 import { Copy, Clock, Smartphone, QrCode, HelpCircle } from "lucide-react";
 import qrcodePix from "@/assets/qrcode-pix.png";
 import pixLogo from "@/assets/pix.svg";
+import googlePayLogo from "@/assets/googlepay.png";
 import { useToast } from "@/hooks/use-toast";
 
 const Pagamento = () => {
@@ -97,6 +98,11 @@ const Pagamento = () => {
             <div className="mt-4 bg-amber-50 border border-amber-200 rounded-lg py-3 px-4 flex items-center justify-center gap-2">
               <span className="text-lg">⏳</span>
               <span className="text-amber-700 font-medium text-sm">Aguardando pagamento...</span>
+            </div>
+
+            <div className="mt-4 flex items-center justify-center gap-2">
+              <span className="text-muted-foreground text-sm">Pagamento seguro via</span>
+              <img src={googlePayLogo} alt="Google Pay" className="h-6" />
             </div>
           </div>
         </div>
