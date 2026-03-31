@@ -10,6 +10,7 @@ import PoliticaPrivacidade from "./pages/PoliticaPrivacidade.tsx";
 import TermosUso from "./pages/TermosUso.tsx";
 import SobreNos from "./pages/SobreNos.tsx";
 import NotFound from "./pages/NotFound.tsx";
+import Admin from "./pages/Admin.tsx";
 
 const queryClient = new QueryClient();
 
