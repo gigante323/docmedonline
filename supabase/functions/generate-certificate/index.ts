@@ -114,7 +114,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
   ]);
 
   const headerLogo = await pdfDoc.embedPng(headerLogoBytes);
-  const footerLogo = await pdfDoc.embedPng(footerLogoBytes);
+  const footerLogo = await pdfDoc.embedJpg(footerLogoBytes);
   const qrCodeImage = await pdfDoc.embedPng(qrCodeBytes);
 
   // Extract order data
