@@ -1,0 +1,255 @@
+import { useState, useEffect } from "react";
+import { supabase } from "@/integrations/supabase/client";
+import { useToast } from "@/hooks/use-toast";
+import {
+  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
+} from "@/components/ui/table";
+import {
+  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+} from "@/components/ui/dialog";
+import {
+  CheckCircle, XCircle, Eye, Download, Loader2, RefreshCw, Search,
+} from "lucide-react";
+import type { Tables } from "@/integrations/supabase/types";
+
+type Order = Tables<"orders">;
+
+const statusLabels: Record<string, { label: string; color: string }> = {
+  pending: { label: "Pendente", color: "bg-yellow-100 text-yellow-800" },
+  receipt_uploaded: { label: "Comprovante Enviado", color: "bg-blue-100 text-blue-800" },
+  completed: { label: "Aprovado", color: "bg-green-100 text-green-800" },
+  rejected: { label: "Rejeitado", color: "bg-red-100 text-red-800" },
+};
+
+const AdminOrdersTab = () => {
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState("");
+  const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
+  const [receiptDialog, setReceiptDialog] = useState(false);
+  const [approving, setApproving] = useState<string | null>(null);
+  const { toast } = useToast();
+
+  const fetchOrders = async () => {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from("orders")
+      .select("*")
+      .order("created_at", { ascending: false });
+
+    if (error) {
+      toast({ title: "Erro ao carregar pedidos", variant: "destructive" });
+    } else {
+      setOrders(data || []);
+    }
+    setLoading(false);
+  };
+
+  useEffect(() => { fetchOrders(); }, []);
+
+  const handleApprove = async (order: Order) => {
+    setApproving(order.id);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-certificate", {
+        body: { orderId: order.id },
+      });
+      if (error) throw error;
+
+      toast({ title: "Pedido aprovado!", description: "Atestado gerado com sucesso." });
+      fetchOrders();
+    } catch {
+      toast({ title: "Erro ao aprovar", variant: "destructive" });
+    } finally {
+      setApproving(null);
+    }
+  };
+
+  const handleReject = async (orderId: string) => {
+    await (supabase.from("orders").update({ status: "rejected" }) as any).eq("id", orderId);
+    toast({ title: "Pedido rejeitado" });
+    fetchOrders();
+  };
+
+  const filtered = orders.filter((o) => {
+    const q = search.toLowerCase();
+    return (
+      o.nome_completo.toLowerCase().includes(q) ||
+      o.cpf.includes(q) ||
+      o.email.toLowerCase().includes(q) ||
+      o.id.includes(q)
+    );
+  });
+
+  const formatDate = (d: string) => {
+    try {
+      return new Date(d).toLocaleDateString("pt-BR", {
+        day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit",
+      });
+    } catch { return d; }
+  };
+
+  return (
+    <div>
+      {/* Search + Refresh */}
+      <div className="flex items-center gap-3 mb-4">
+        <div className="relative flex-1 max-w-md">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+          <input
+            type="text"
+            placeholder="Buscar por nome, CPF, email ou ID..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            className="w-full pl-10 pr-4 py-2 rounded-lg border border-input bg-background text-foreground text-sm"
+          />
+        </div>
+        <button
+          onClick={fetchOrders}
+          className="p-2 rounded-lg border border-input hover:bg-muted transition-colors"
+        >
+          <RefreshCw className="w-4 h-4 text-muted-foreground" />
+        </button>
+      </div>
+
+      {/* Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+        {[
+          { label: "Total", count: orders.length, cls: "bg-muted" },
+          { label: "Pendentes", count: orders.filter((o) => o.status === "pending" || o.status === "receipt_uploaded").length, cls: "bg-yellow-50 text-yellow-800" },
+          { label: "Aprovados", count: orders.filter((o) => o.status === "completed").length, cls: "bg-green-50 text-green-800" },
+          { label: "Rejeitados", count: orders.filter((o) => o.status === "rejected").length, cls: "bg-red-50 text-red-800" },
+        ].map((s) => (
+          <div key={s.label} className={`rounded-xl p-4 text-center ${s.cls}`}>
+            <p className="text-2xl font-bold">{s.count}</p>
+            <p className="text-sm">{s.label}</p>
+          </div>
+        ))}
+      </div>
+
+      {/* Table */}
+      {loading ? (
+        <div className="flex justify-center py-12">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+        </div>
+      ) : (
+        <div className="border border-border rounded-xl overflow-hidden">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Data</TableHead>
+                <TableHead>Nome</TableHead>
+                <TableHead>CPF</TableHead>
+                <TableHead>Tipo</TableHead>
+                <TableHead>Valor</TableHead>
+                <TableHead>Status</TableHead>
+                <TableHead>Comprovante</TableHead>
+                <TableHead>Ações</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.length === 0 ? (
+                <TableRow>
+                  <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
+                    Nenhum pedido encontrado.
+                  </TableCell>
+                </TableRow>
+              ) : (
+                filtered.map((order) => {
+                  const st = statusLabels[order.status] || statusLabels.pending;
+                  return (
+                    <TableRow key={order.id}>
+                      <TableCell className="text-xs whitespace-nowrap">{formatDate(order.created_at)}</TableCell>
+                      <TableCell className="font-medium text-sm">{order.nome_completo}</TableCell>
+                      <TableCell className="text-xs font-mono">{order.cpf}</TableCell>
+                      <TableCell className="text-xs">{order.tipo_atestado}</TableCell>
+                      <TableCell className="text-sm font-semibold">R$ {Number(order.valor).toFixed(2).replace(".", ",")}</TableCell>
+                      <TableCell>
+                        <span className={`text-xs font-medium px-2 py-1 rounded-full ${st.color}`}>
+                          {st.label}
+                        </span>
+                      </TableCell>
+                      <TableCell>
+                        {order.receipt_url ? (
+                          <button
+                            onClick={() => { setSelectedOrder(order); setReceiptDialog(true); }}
+                            className="text-primary hover:underline text-xs flex items-center gap-1"
+                          >
+                            <Eye className="w-3 h-3" /> Ver
+                          </button>
+                        ) : (
+                          <span className="text-muted-foreground text-xs">—</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          {order.status !== "completed" && (
+                            <button
+                              onClick={() => handleApprove(order)}
+                              disabled={approving === order.id}
+                              className="p-1.5 rounded-md bg-green-100 text-green-700 hover:bg-green-200 transition-colors disabled:opacity-50"
+                              title="Aprovar e gerar atestado"
+                            >
+                              {approving === order.id ? (
+                                <Loader2 className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <CheckCircle className="w-4 h-4" />
+                              )}
+                            </button>
+                          )}
+                          {order.status !== "rejected" && order.status !== "completed" && (
+                            <button
+                              onClick={() => handleReject(order.id)}
+                              className="p-1.5 rounded-md bg-red-100 text-red-700 hover:bg-red-200 transition-colors"
+                              title="Rejeitar"
+                            >
+                              <XCircle className="w-4 h-4" />
+                            </button>
+                          )}
+                          {order.pdf_url && (
+                            <a
+                              href={order.pdf_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-1.5 rounded-md bg-blue-100 text-blue-700 hover:bg-blue-200 transition-colors"
+                              title="Baixar PDF"
+                            >
+                              <Download className="w-4 h-4" />
+                            </a>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })
+              )}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      {/* Receipt Dialog */}
+      <Dialog open={receiptDialog} onOpenChange={setReceiptDialog}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Comprovante de Pagamento</DialogTitle>
+            <DialogDescription>
+              {selectedOrder?.nome_completo} — {selectedOrder?.cpf}
+            </DialogDescription>
+          </DialogHeader>
+          {selectedOrder?.receipt_url && (
+            <div className="flex justify-center">
+              {selectedOrder.receipt_url.endsWith(".pdf") ? (
+                <a href={selectedOrder.receipt_url} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+                  Abrir PDF do comprovante
+                </a>
+              ) : (
+                <img src={selectedOrder.receipt_url} alt="Comprovante" className="max-h-[60vh] rounded-lg border border-border" />
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+};
+
+export default AdminOrdersTab;
