@@ -250,9 +250,10 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
   }
 
   // =============================================
-  // PATIENT SECTION
+  // PATIENT SECTION (must start below QR box)
   // =============================================
-  let curY = height - 130;
+  const qrBoxBottom = boxY - 10;
+  let curY = Math.min(height - 130, qrBoxBottom - 5);
 
   // "Paciente:" label
   page.drawText("Paciente:", {
