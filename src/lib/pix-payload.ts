@@ -5,6 +5,26 @@ function removeAccents(str: string): string {
   return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
 
+function sanitizePixText(value: string, maxLength: number): string {
+  return removeAccents(value)
+    .toUpperCase()
+    .replace(/[^A-Z0-9 $%*+\-./:]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
+function sanitizeTxId(value?: string): string {
+  if (!value?.trim()) return "***";
+
+  const normalized = removeAccents(value)
+    .toUpperCase()
+    .replace(/[^A-Z0-9$%*+\-./:]/g, "")
+    .slice(0, 25);
+
+  return normalized || "***";
+}
+
 function pad(id: string, value: string): string {
   const len = String(value.length).padStart(2, "0");
   return `${id}${len}${value}`;
@@ -42,24 +62,22 @@ export interface PixPayloadOptions {
 }
 
 export function generatePixPayload(options: PixPayloadOptions): string {
-  const {
-    pixKey,
-    merchantName,
-    merchantCity,
-    amount,
-    txId = "***",
-  } = options;
+  const { pixKey, merchantName, merchantCity, amount, txId } = options;
+
+  const safeName = sanitizePixText(merchantName, 25);
+  const safeCity = sanitizePixText(merchantCity, 15);
+  const safeTxId = sanitizeTxId(txId);
 
   // ID 00 - Payload Format Indicator
   let payload = pad("00", "01");
 
-  // ID 01 - Point of Initiation Method (12 = static QR)
-  payload += pad("01", "12");
+  // ID 01 - Point of Initiation Method (11 = static/reusable QR)
+  payload += pad("01", "11");
 
   // ID 26 - Merchant Account Information (PIX)
   let merchantAccount = "";
-  merchantAccount += pad("00", "br.gov.bcb.pix"); // GUI
-  merchantAccount += pad("01", pixKey); // Chave PIX
+  merchantAccount += pad("00", "BR.GOV.BCB.PIX");
+  merchantAccount += pad("01", pixKey.trim());
   payload += pad("26", merchantAccount);
 
   // ID 52 - Merchant Category Code
@@ -69,29 +87,25 @@ export function generatePixPayload(options: PixPayloadOptions): string {
   payload += pad("53", "986");
 
   // ID 54 - Transaction Amount (optional)
-  if (amount && amount > 0) {
+  if (typeof amount === "number" && Number.isFinite(amount) && amount > 0) {
     payload += pad("54", amount.toFixed(2));
   }
 
   // ID 58 - Country Code
   payload += pad("58", "BR");
 
-  // ID 59 - Merchant Name (remove accents/special chars)
-  const safeName = removeAccents(merchantName.substring(0, 25).toUpperCase());
+  // ID 59 - Merchant Name
   payload += pad("59", safeName);
 
-  // ID 60 - Merchant City (remove accents/special chars)
-  const safeCity = removeAccents(merchantCity.substring(0, 15).toUpperCase());
+  // ID 60 - Merchant City
   payload += pad("60", safeCity);
 
-  // ID 62 - Additional Data Field
-  const additionalData = pad("05", txId.substring(0, 25));
-  payload += pad("62", additionalData);
+  // ID 62 - Additional Data Field / Reference Label (TxId)
+  payload += pad("62", pad("05", safeTxId));
 
   // ID 63 - CRC16 (placeholder + calculate)
   payload += "6304";
-  const checksum = crc16(payload);
-  payload += checksum;
+  payload += crc16(payload);
 
   return payload;
 }
