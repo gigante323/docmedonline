@@ -8,7 +8,7 @@ declare global {
   }
 }
 
-const GOOGLE_MAPS_API_KEY = "AIzaSyDKaGhnxwv5EXLm9G1x9o_MzxvFnKwbf9Y";
+const GOOGLE_MAPS_API_KEY = "AIzaSyAxrWq0QGLfUOq2iijbWxZ5phTtSltnJk8";
 
 interface Unidade {
   name: string;
