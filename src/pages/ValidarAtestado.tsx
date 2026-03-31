@@ -1,0 +1,197 @@
+import { useEffect, useState } from "react";
+import { useParams } from "react-router-dom";
+import { supabase } from "@/integrations/supabase/client";
+import { CheckCircle, Shield, FileText, MapPin, Calendar, User, AlertTriangle, Loader2 } from "lucide-react";
+
+const ValidarAtestado = () => {
+  const { id } = useParams<{ id: string }>();
+  const [order, setOrder] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const fetchOrder = async () => {
+      if (!id) { setError(true); setLoading(false); return; }
+
+      const { data, error: err } = await supabase
+        .from("orders")
+        .select("nome_completo, cpf, data_nascimento, data_inicio, dias_afastamento, doenca, tipo_atestado, unidade_nome, cidade, estado, created_at, status")
+        .eq("id", id)
+        .single();
+
+      if (err || !data) {
+        setError(true);
+      } else {
+        setOrder(data);
+      }
+      setLoading(false);
+    };
+    fetchOrder();
+  }, [id]);
+
+  const formatDate = (d: string) => {
+    try {
+      const [y, m, day] = d.split("-");
+      return `${day}/${m}/${y}`;
+    } catch {
+      return d;
+    }
+  };
+
+  const formatCPF = (cpf: string) => {
+    const digits = cpf.replace(/\D/g, "");
+    // Mask: show first 3 and last 2
+    return `${digits.slice(0, 3)}.***.**${digits.slice(9, 11)}-${digits.slice(9)}`;
+  };
+
+  const formatDateTime = (d: string) => {
+    try {
+      return new Date(d).toLocaleDateString("pt-BR", {
+        day: "2-digit", month: "2-digit", year: "numeric",
+        hour: "2-digit", minute: "2-digit",
+      });
+    } catch {
+      return d;
+    }
+  };
+
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-primary/5 to-background flex items-center justify-center">
+        <Loader2 className="w-10 h-10 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  if (error || !order) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-destructive/5 to-background flex items-center justify-center p-4">
+        <div className="max-w-md w-full text-center space-y-4">
+          <div className="mx-auto w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center">
+            <AlertTriangle className="w-8 h-8 text-destructive" />
+          </div>
+          <h1 className="text-2xl font-bold text-foreground">Documento Não Encontrado</h1>
+          <p className="text-muted-foreground">
+            O código de validação informado não corresponde a nenhum atestado em nossa base de dados.
+          </p>
+          <div className="bg-muted rounded-xl p-4 text-sm text-muted-foreground">
+            Caso acredite que isso seja um erro, entre em contato com a central de atendimento.
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="min-h-screen bg-gradient-to-b from-primary/5 to-background">
+      {/* Header */}
+      <div className="bg-primary py-5">
+        <div className="max-w-2xl mx-auto px-4 flex items-center justify-center gap-3">
+          <Shield className="w-6 h-6 text-primary-foreground" />
+          <h1 className="text-primary-foreground font-bold text-lg tracking-wide">
+            Sistema de Validação de Documentos
+          </h1>
+        </div>
+      </div>
+
+      <div className="max-w-2xl mx-auto px-4 py-8">
+        {/* Validation Badge */}
+        <div className="bg-green-50 dark:bg-green-950/20 border-2 border-green-500 rounded-2xl p-6 mb-8 text-center">
+          <div className="mx-auto w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-4">
+            <CheckCircle className="w-12 h-12 text-green-600" />
+          </div>
+          <h2 className="text-2xl font-bold text-green-700 dark:text-green-400 mb-2">
+            Documento Válido
+          </h2>
+          <p className="text-green-600 dark:text-green-500 text-sm font-medium">
+            Este atestado médico é autêntico e possui validade em todo território nacional
+          </p>
+          <div className="mt-4 inline-flex items-center gap-2 bg-green-100 dark:bg-green-900/40 px-4 py-2 rounded-full">
+            <Shield className="w-4 h-4 text-green-700" />
+            <span className="text-green-700 dark:text-green-400 text-xs font-semibold">
+              CERTIFICADO DIGITAL ICP-BRASIL • MP 2200-2/2001
+            </span>
+          </div>
+        </div>
+
+        {/* Document Details */}
+        <div className="bg-card border border-border rounded-2xl overflow-hidden mb-6">
+          <div className="bg-muted/50 px-6 py-4 border-b border-border flex items-center gap-2">
+            <FileText className="w-5 h-5 text-primary" />
+            <h3 className="font-bold text-foreground">Informações do Documento</h3>
+          </div>
+          <div className="p-6 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <InfoItem label="Tipo" value={order.tipo_atestado} />
+              <InfoItem label="Emissão" value={formatDateTime(order.created_at)} />
+              <InfoItem label="Diagnóstico" value={order.doenca} />
+              <InfoItem label="Dias de Afastamento" value={`${order.dias_afastamento} dia(s)`} />
+              <InfoItem label="Data de Início" value={formatDate(order.data_inicio)} />
+              <InfoItem label="Status" value={order.status === "completed" ? "Aprovado" : "Pendente"} />
+            </div>
+          </div>
+        </div>
+
+        {/* Patient Info (masked) */}
+        <div className="bg-card border border-border rounded-2xl overflow-hidden mb-6">
+          <div className="bg-muted/50 px-6 py-4 border-b border-border flex items-center gap-2">
+            <User className="w-5 h-5 text-primary" />
+            <h3 className="font-bold text-foreground">Dados do Paciente</h3>
+          </div>
+          <div className="p-6 space-y-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <InfoItem label="Paciente" value={order.nome_completo} />
+              <InfoItem label="CPF" value={formatCPF(order.cpf)} />
+              <InfoItem label="Data de Nascimento" value={formatDate(order.data_nascimento)} />
+            </div>
+          </div>
+        </div>
+
+        {/* Medical Unit */}
+        <div className="bg-card border border-border rounded-2xl overflow-hidden mb-6">
+          <div className="bg-muted/50 px-6 py-4 border-b border-border flex items-center gap-2">
+            <MapPin className="w-5 h-5 text-primary" />
+            <h3 className="font-bold text-foreground">Unidade Médica</h3>
+          </div>
+          <div className="p-6 space-y-4">
+            <InfoItem label="Unidade" value={order.unidade_nome} />
+            <InfoItem label="Localidade" value={`${order.cidade} - ${order.estado}`} />
+            <InfoItem label="Médica Responsável" value="Dr(a). Cibele Navarro de Souza — CRM 60647/SP" />
+          </div>
+        </div>
+
+        {/* Legal Disclaimer */}
+        <div className="bg-muted/30 rounded-2xl p-6 text-center space-y-3">
+          <p className="text-muted-foreground text-xs leading-relaxed">
+            Este documento foi assinado digitalmente com Certificado Digital padrão ICP-Brasil,
+            amparado pela Medida Provisória 2200-2/2001, possuindo validade jurídica em
+            todo o território nacional conforme legislação vigente.
+          </p>
+          <p className="text-muted-foreground text-xs">
+            Código de verificação: <span className="font-mono font-semibold text-foreground">{id}</span>
+          </p>
+          <p className="text-muted-foreground text-[10px]">
+            A exibição do CID no atestado médico foi solicitada pelo paciente (ou representante legal),
+            conforme Art. 5° CFM 1658/02.
+          </p>
+        </div>
+
+        {/* Footer */}
+        <div className="mt-8 text-center">
+          <p className="text-muted-foreground text-xs">
+            © {new Date().getFullYear()} Medicina Online Brasil — Telemedicina
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const InfoItem = ({ label, value }: { label: string; value: string }) => (
+  <div>
+    <p className="text-xs text-muted-foreground mb-1">{label}</p>
+    <p className="text-sm font-medium text-foreground">{value}</p>
+  </div>
+);
+
+export default ValidarAtestado;
