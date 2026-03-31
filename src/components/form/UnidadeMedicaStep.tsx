@@ -87,9 +87,15 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
       const service = new google.maps.places.PlacesService(map);
       const query = `Unimed ${cidade || ""} ${estado || ""}`.trim();
 
+      const searchTimeout = setTimeout(() => {
+        setLoading(false);
+        setError("A busca demorou muito. Verifique sua conexão e tente novamente.");
+      }, 15000);
+
       service.textSearch(
         { query, type: "health" },
         (results, status) => {
+          clearTimeout(searchTimeout);
           setLoading(false);
           if (status === google.maps.places.PlacesServiceStatus.OK && results) {
             const found: Unidade[] = results.slice(0, 10).map((r) => ({
