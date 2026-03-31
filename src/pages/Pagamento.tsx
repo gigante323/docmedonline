@@ -153,7 +153,12 @@ const Pagamento = () => {
               </a>
             </p>
           </div>
+        {/* Pagamento seguro via */}
+        <div className="mt-6 flex items-center justify-center gap-2">
+          <span className="text-muted-foreground text-sm">Pagamento seguro via</span>
+          <img src={googlePayLogo} alt="Google Pay" className="h-6" />
         </div>
+      </div>
       </div>
     </div>
   );
