@@ -1,12 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/// <reference types="google.maps" />
 import { useState, useEffect, useRef, useCallback } from "react";
-
-declare global {
-  interface Window {
-    google: typeof google;
-  }
-}
 
 const GOOGLE_MAPS_API_KEY = "AIzaSyAxrWq0QGLfUOq2iijbWxZ5phTtSltnJk8";
 
@@ -29,7 +22,7 @@ let scriptLoading = false;
 const loadCallbacks: (() => void)[] = [];
 
 function loadGoogleMapsScript(): Promise<void> {
-  if (scriptLoaded && window.google?.maps?.places) return Promise.resolve();
+  if (scriptLoaded && (window as any).google?.maps) return Promise.resolve();
   return new Promise((resolve, reject) => {
     if (scriptLoading) {
       loadCallbacks.push(resolve);
@@ -39,9 +32,9 @@ function loadGoogleMapsScript(): Promise<void> {
     const timeout = setTimeout(() => {
       scriptLoading = false;
       reject(new Error("Timeout ao carregar Google Maps"));
-    }, 10000);
+    }, 15000);
     const script = document.createElement("script");
-    script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places`;
+    script.src = `https://maps.googleapis.com/maps/api/js?key=${GOOGLE_MAPS_API_KEY}&libraries=places&loading=async`;
     script.async = true;
     script.onload = () => {
       clearTimeout(timeout);
@@ -79,13 +72,40 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
     try {
       await loadGoogleMapsScript();
 
+      const google = (window as any).google;
+      const query = `Unimed ${cidade || ""} ${estado || ""}`.trim();
+
+      // Try new Place API first (searchByText)
+      if (google.maps.places.Place && google.maps.places.Place.searchByText) {
+        try {
+          const { places } = await google.maps.places.Place.searchByText({
+            textQuery: query,
+            fields: ["displayName", "formattedAddress", "id"],
+            maxResultCount: 10,
+          });
+
+          if (places && places.length > 0) {
+            const found: Unidade[] = places.map((p: any) => ({
+              name: p.displayName || "Unidade Unimed",
+              address: p.formattedAddress || "",
+              placeId: p.id || "",
+            }));
+            setUnidades(found);
+            setLoading(false);
+            return;
+          }
+        } catch (newApiErr) {
+          console.log("New Places API failed, falling back to legacy:", newApiErr);
+        }
+      }
+
+      // Fallback to legacy PlacesService
       const map = new google.maps.Map(mapRef.current!, {
         center: { lat: -15.7801, lng: -47.9292 },
         zoom: 12,
       });
 
       const service = new google.maps.places.PlacesService(map);
-      const query = `Unimed ${cidade || ""} ${estado || ""}`.trim();
 
       const searchTimeout = setTimeout(() => {
         setLoading(false);
@@ -94,11 +114,11 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
 
       service.textSearch(
         { query, type: "health" },
-        (results, status) => {
+        (results: any[], status: string) => {
           clearTimeout(searchTimeout);
           setLoading(false);
           if (status === google.maps.places.PlacesServiceStatus.OK && results) {
-            const found: Unidade[] = results.slice(0, 10).map((r) => ({
+            const found: Unidade[] = results.slice(0, 10).map((r: any) => ({
               name: r.name || "Unidade Unimed",
               address: r.formatted_address || "",
               placeId: r.place_id || "",
@@ -129,7 +149,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
         📍 Unidades disponíveis em <strong>{cidade || "-"}</strong>. Escolha a unidade que constará no seu atestado digital.
       </p>
 
-      {/* Hidden map container for PlacesService */}
+      {/* Hidden map container for legacy PlacesService fallback */}
       <div ref={mapRef} style={{ width: 0, height: 0, overflow: "hidden" }} />
 
       {loading && (
