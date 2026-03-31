@@ -73,9 +73,94 @@ const Formulario = () => {
 
   const updateField = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
+    // Clear error when user types
+    if (errors[field]) {
+      setErrors((prev) => {
+        const copy = { ...prev };
+        delete copy[field];
+        return copy;
+      });
+    }
   };
 
-  const next = () => setStep((s) => Math.min(s + 1, totalSteps));
+  const validateCPF = (cpf: string): boolean => {
+    const digits = cpf.replace(/\D/g, "");
+    if (digits.length !== 11) return false;
+    if (/^(\d)\1+$/.test(digits)) return false;
+    let sum = 0;
+    for (let i = 0; i < 9; i++) sum += parseInt(digits[i]) * (10 - i);
+    let rest = (sum * 10) % 11;
+    if (rest === 10) rest = 0;
+    if (rest !== parseInt(digits[9])) return false;
+    sum = 0;
+    for (let i = 0; i < 10; i++) sum += parseInt(digits[i]) * (11 - i);
+    rest = (sum * 10) % 11;
+    if (rest === 10) rest = 0;
+    return rest === parseInt(digits[10]);
+  };
+
+  const validateEmail = (email: string): boolean => {
+    return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  };
+
+  const validatePhone = (phone: string): boolean => {
+    const digits = phone.replace(/\D/g, "");
+    return digits.length >= 10 && digits.length <= 11;
+  };
+
+  const [errors, setErrors] = useState<Record<string, string>>({});
+
+  const validateStep = useCallback((): boolean => {
+    const newErrors: Record<string, string> = {};
+
+    switch (step) {
+      case 1:
+        if (!formData.tipoAtestado) newErrors.tipoAtestado = "Selecione o tipo de atestado";
+        break;
+      case 2:
+        if (!formData.doenca) newErrors.doenca = "Selecione a doença";
+        break;
+      case 3:
+        if (!formData.dataInicio) newErrors.dataInicio = "Selecione a data de início";
+        if (!formData.horarioChegada) newErrors.horarioChegada = "Selecione o horário";
+        break;
+      case 4:
+        if (!formData.diasAfastamento) newErrors.diasAfastamento = "Selecione os dias de afastamento";
+        break;
+      case 5:
+        if (!formData.nomeCompleto.trim()) newErrors.nomeCompleto = "Informe o nome completo";
+        if (!formData.dataNascimento) newErrors.dataNascimento = "Informe a data de nascimento";
+        if (!validateCPF(formData.cpf)) newErrors.cpf = "CPF inválido";
+        if (!validateEmail(formData.email)) newErrors.email = "E-mail inválido";
+        if (!validatePhone(formData.telefone)) newErrors.telefone = "Telefone inválido (DDD + número)";
+        break;
+      case 6:
+        if (!formData.cep || formData.cep.replace(/\D/g, "").length < 8) newErrors.cep = "Informe um CEP válido";
+        if (!formData.estado) newErrors.estado = "Informe o estado";
+        if (!formData.cidade) newErrors.cidade = "Informe a cidade";
+        if (!formData.rua) newErrors.rua = "Informe a rua";
+        if (!formData.numero) newErrors.numero = "Informe o número";
+        if (!formData.bairro) newErrors.bairro = "Informe o bairro";
+        break;
+      case 7:
+        if (!formData.unidadeSelecionada) newErrors.unidadeSelecionada = "Selecione uma unidade médica";
+        break;
+    }
+
+    setErrors(newErrors);
+    if (Object.keys(newErrors).length > 0) {
+      const firstError = Object.values(newErrors)[0];
+      toast.error(firstError);
+      return false;
+    }
+    return true;
+  }, [step, formData]);
+
+  const next = () => {
+    if (validateStep()) {
+      setStep((s) => Math.min(s + 1, totalSteps));
+    }
+  };
   const back = () => setStep((s) => Math.max(s - 1, 1));
 
   const progress = (step / totalSteps) * 100;
