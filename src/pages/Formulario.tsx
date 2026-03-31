@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import logoImg from "@/assets/logo.png";
 import modeloAtestadoImg from "@/assets/modelo-atestado.png";
 import { Link, useNavigate } from "react-router-dom";
@@ -33,12 +33,23 @@ const diasOptions = [
 const totalSteps = 10;
 
 const Formulario = () => {
+  // Get current date/time in Brasília (UTC-3)
+  const brasiliaDate = useMemo(() => {
+    const now = new Date();
+    const utcMs = now.getTime() + now.getTimezoneOffset() * 60000;
+    const brasiliaMs = utcMs - 3 * 3600000;
+    const br = new Date(brasiliaMs);
+    const date = br.toISOString().slice(0, 10);
+    const time = br.toTimeString().slice(0, 5);
+    return { date, time };
+  }, []);
+
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({
     tipoAtestado: "",
     doenca: "",
-    dataInicio: "",
-    horarioChegada: "",
+    dataInicio: brasiliaDate.date,
+    horarioChegada: brasiliaDate.time,
     diasAfastamento: "",
     nomeCompleto: "",
     dataNascimento: "",
