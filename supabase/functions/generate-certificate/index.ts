@@ -368,59 +368,64 @@ async function generatePDF(order: Record<string, unknown>, orderId: string): Pro
   // =============================================
   // FOOTER SECTION: ICP Brasil logo + text, programmatically drawn
   // =============================================
-  const footerStartY = 120;
+  const footerBaseY = 75;
 
   // Horizontal separator above footer
   page.drawLine({
-    start: { x: mL, y: footerStartY + 15 },
-    end: { x: mR, y: footerStartY + 15 },
+    start: { x: mL, y: footerBaseY + 50 },
+    end: { x: mR, y: footerBaseY + 50 },
     thickness: 0.8,
     color: lineGray,
   });
 
-  // ICP Brasil logo on the left
+  // ICP Brasil logo centered-left
   const icpDims = icpLogo.scale(1);
-  const icpTargetH = 45;
+  const icpTargetH = 38;
   const icpScl = icpTargetH / icpDims.height;
   const icpW = icpDims.width * icpScl;
-  const icpX = mL + 60;
-  const icpY = footerStartY - 35;
+  
+  // Center the logo + text block together
+  const icpGap = 10;
+  const icpTextMaxW = 300;
+  const icpBlockW = icpW + icpGap + icpTextMaxW;
+  const icpBlockX = (width - icpBlockW) / 2;
+  
+  const icpY = footerBaseY + 5;
   page.drawImage(icpLogo, {
-    x: icpX, y: icpY, width: icpW, height: icpTargetH,
+    x: icpBlockX, y: icpY, width: icpW, height: icpTargetH,
   });
 
   // ICP text to the right of the logo
-  const icpTextX = icpX + icpW + 12;
-  const icpTextMaxW = mR - icpTextX - 40;
+  const icpTextX = icpBlockX + icpW + icpGap;
   const icpText = removeAccents("ESTE DOCUMENTO FOI ASSINADO DIGITALMENTE COM CERTIFICADO DIGITAL PADRAO ICP-BRASIL AMPARADO PELA MEDIDA PROVISORIA 2200-2/2001");
-  const icpLines = wrapText(icpText, helveticaBold, 7, icpTextMaxW);
-  let icpTextY = footerStartY + 2;
+  const icpLines = wrapText(icpText, helveticaBold, 6.5, icpTextMaxW);
+  let icpTextY = icpY + icpTargetH - 6;
   for (const line of icpLines) {
     page.drawText(line, {
-      x: icpTextX, y: icpTextY, size: 7, font: helveticaBold, color: darkGray,
+      x: icpTextX, y: icpTextY, size: 6.5, font: helveticaBold, color: darkGray,
     });
-    icpTextY -= 10;
+    icpTextY -= 9;
   }
 
   // Doctor info - centered
   const drText = removeAccents("Dr(a). NAIR NELMA ROCHA CAMPOS DA SILVA | CRM 2347 MA");
-  const drW = helveticaBold.widthOfTextAtSize(drText, 8);
+  const drW = helveticaBold.widthOfTextAtSize(drText, 7.5);
   page.drawText(drText, {
-    x: (width - drW) / 2, y: icpY - 10, size: 8, font: helveticaBold, color: darkGray,
+    x: (width - drW) / 2, y: footerBaseY - 8, size: 7.5, font: helveticaBold, color: darkGray,
   });
 
   // Address - centered
   const addrText = removeAccents("Avenida Bernardo Sayao, 1172 - Tres Poderes - Imperatriz/MA, CEP: 65.903-250");
-  const addrW = helvetica.widthOfTextAtSize(addrText, 7);
+  const addrW = helvetica.widthOfTextAtSize(addrText, 6.5);
   page.drawText(addrText, {
-    x: (width - addrW) / 2, y: icpY - 22, size: 7, font: helvetica, color: medGray,
+    x: (width - addrW) / 2, y: footerBaseY - 20, size: 6.5, font: helvetica, color: medGray,
   });
 
   // CID disclaimer - centered
   const cidDisclaimer = removeAccents("A exibicao do CID no atestado medico foi solicitada pelo paciente (ou representante legal), conforme Art. 5o CFM 1658/02.");
-  const cidW = helvetica.widthOfTextAtSize(cidDisclaimer, 6.5);
+  const cidW = helvetica.widthOfTextAtSize(cidDisclaimer, 6);
   page.drawText(cidDisclaimer, {
-    x: (width - cidW) / 2, y: icpY - 36, size: 6.5, font: helvetica, color: labelGray,
+    x: (width - cidW) / 2, y: footerBaseY - 33, size: 6, font: helvetica, color: labelGray,
   });
 
   return await pdfDoc.save();
