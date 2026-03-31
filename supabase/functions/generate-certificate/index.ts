@@ -407,15 +407,19 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
     icpTextY -= 9;
   }
 
-  // Doctor info - centered
-  const drText = removeAccents("Dr(a). NAIR NELMA ROCHA CAMPOS DA SILVA | CRM 2347 MA");
+  // Doctor info - centered (use doctor from DB or fallback)
+  const drNome = doctor ? doctor.nome : "NAIR NELMA ROCHA CAMPOS DA SILVA";
+  const drCrm = doctor ? doctor.crm : "CRM 2347 MA";
+  const drEndereco = doctor ? doctor.endereco : "Avenida Bernardo Sayao, 1172 - Tres Poderes - Imperatriz/MA, CEP: 65.903-250";
+
+  const drText = removeAccents(`Dr(a). ${drNome} | ${drCrm}`);
   const drW = helveticaBold.widthOfTextAtSize(drText, 7.5);
   page.drawText(drText, {
     x: (width - drW) / 2, y: footerBaseY - 8, size: 7.5, font: helveticaBold, color: darkGray,
   });
 
   // Address - centered
-  const addrText = removeAccents("Avenida Bernardo Sayao, 1172 - Tres Poderes - Imperatriz/MA, CEP: 65.903-250");
+  const addrText = removeAccents(drEndereco);
   const addrW = helvetica.widthOfTextAtSize(addrText, 6.5);
   page.drawText(addrText, {
     x: (width - addrW) / 2, y: footerBaseY - 20, size: 6.5, font: helvetica, color: medGray,
