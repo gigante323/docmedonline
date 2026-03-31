@@ -1,7 +1,7 @@
 import { useState } from "react";
 import logoImg from "@/assets/logo.png";
 import modeloAtestadoImg from "@/assets/modelo-atestado.png";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 const tiposAtestado = [
   "Atestado para Trabalho",
