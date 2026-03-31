@@ -29,6 +29,7 @@ const App = () => (
           <Route path="/termos-de-uso" element={<TermosUso />} />
           <Route path="/sobre-nos" element={<SobreNos />} />
           <Route path="/admin" element={<Admin />} />
+          <Route path="/validar/:id" element={<ValidarAtestado />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
