@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import UnidadeMedicaStep from "@/components/form/UnidadeMedicaStep";
 import EnderecoStep from "@/components/form/EnderecoStep";
 import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
 
 const tiposAtestado = [
   "Atestado para Trabalho",
@@ -381,11 +382,43 @@ const Formulario = () => {
             </div>
             <button
               className="cta-button w-full mt-6"
-              onClick={() => {
+              onClick={async () => {
                 const dias = formData.diasAfastamento || "1";
-                const precoMap: Record<string, string> = { "1": "29,90", "2": "34,90", "3": "39,90", "4": "44,90", "5": "49,90", "6": "54,90", "7": "59,90" };
-                const valor = precoMap[dias] || "29,90";
-                navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valor}`);
+                const precoMap: Record<string, string> = { "1": "29.90", "2": "34.90", "3": "39.90", "4": "44.90", "5": "49.90", "6": "54.90", "7": "59.90" };
+                const valorNum = precoMap[dias] || "29.90";
+                const valorDisplay = valorNum.replace(".", ",");
+
+                try {
+                  const { data, error } = await (supabase.from("orders").insert({
+                    tipo_atestado: formData.tipoAtestado,
+                    doenca: formData.doenca,
+                    data_inicio: formData.dataInicio,
+                    horario_chegada: formData.horarioChegada,
+                    dias_afastamento: Number(dias),
+                    nome_completo: formData.nomeCompleto,
+                    data_nascimento: formData.dataNascimento,
+                    cpf: formData.cpf,
+                    email: formData.email,
+                    telefone: formData.telefone,
+                    cep: formData.cep,
+                    estado: formData.estado,
+                    cidade: formData.cidade,
+                    rua: formData.rua,
+                    numero: formData.numero,
+                    bairro: formData.bairro,
+                    complemento: formData.complemento || null,
+                    unidade_nome: formData.unidadeNome,
+                    unidade_place_id: formData.unidadeSelecionada,
+                    valor: parseFloat(valorNum),
+                  }) as any).select().single();
+
+                  if (error) throw error;
+
+                  navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${data.id}`);
+                } catch (err) {
+                  console.error(err);
+                  toast.error("Erro ao salvar pedido. Tente novamente.");
+                }
               }}
             >
               Finalizar Pagamento
