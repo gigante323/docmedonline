@@ -259,8 +259,9 @@ const Formulario = () => {
                     value={(formData as any)[f.field]}
                     onChange={(e) => updateField(f.field, e.target.value)}
                     placeholder={f.placeholder || ""}
-                    className="w-full border border-input rounded-lg p-3 bg-card text-foreground"
+                    className={`w-full border rounded-lg p-3 bg-card text-foreground ${errors[f.field] ? "border-destructive" : "border-input"}`}
                   />
+                  {errors[f.field] && <p className="text-destructive text-xs mt-1">{errors[f.field]}</p>}
                 </div>
               ))}
             </div>
