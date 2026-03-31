@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef } from "react";
+import { useState, useMemo, useRef, useEffect } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Copy, QrCode, Smartphone, HelpCircle, Upload, Download, CheckCircle, Loader2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
@@ -7,13 +7,6 @@ import googlePayLogo from "@/assets/googlepay.png";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { generatePixPayload } from "@/lib/pix-payload";
-
-// ===== CONFIGURE SUA CHAVE PIX AQUI =====
-const PIX_CONFIG = {
-  pixKey: "a1b2c3d4-e5f6-7890-abcd-ef1234567890", // Sua chave PIX aleatória
-  merchantName: "MEDICINA ONLINE BRASIL",
-  merchantCity: "SAO PAULO",
-};
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
@@ -32,19 +25,48 @@ const Pagamento = () => {
   const [generating, setGenerating] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  const [pixConfig, setPixConfig] = useState({
+    pixKey: "",
+    merchantName: "MEDICINA ONLINE BRASIL",
+    merchantCity: "SAO PAULO",
+  });
+  const [pixLoading, setPixLoading] = useState(true);
+
+  useEffect(() => {
+    const fetchSettings = async () => {
+      const { data } = await supabase
+        .from("app_settings" as any)
+        .select("key, value")
+        .in("key", ["pix_key", "merchant_name", "merchant_city"]);
+
+      if (data) {
+        const settings: Record<string, string> = {};
+        (data as any[]).forEach((row: any) => { settings[row.key] = row.value; });
+        setPixConfig({
+          pixKey: settings.pix_key || "",
+          merchantName: settings.merchant_name || "MEDICINA ONLINE BRASIL",
+          merchantCity: settings.merchant_city || "SAO PAULO",
+        });
+      }
+      setPixLoading(false);
+    };
+    fetchSettings();
+  }, []);
+
   // Generate PIX payload and QR code dynamically
   const valorNumerico = useMemo(() => {
     return parseFloat(valor.replace(",", ".")) || 29.9;
   }, [valor]);
 
   const pixPayload = useMemo(() => {
+    if (!pixConfig.pixKey) return "";
     return generatePixPayload({
-      ...PIX_CONFIG,
+      ...pixConfig,
       amount: valorNumerico,
       description: "Atestado Medico",
       txId: orderId ? orderId.substring(0, 25) : "ATESTMED01",
     });
-  }, [valorNumerico, orderId]);
+  }, [valorNumerico, orderId, pixConfig]);
 
   const vencimento = useMemo(() => {
     const now = new Date();
