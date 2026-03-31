@@ -1,7 +1,7 @@
 import { useState } from "react";
 import logoImg from "@/assets/logo.png";
 import modeloAtestadoImg from "@/assets/modelo-atestado.png";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 const tiposAtestado = [
   "Atestado para Trabalho",
@@ -52,6 +52,8 @@ const Formulario = () => {
     complemento: "",
     tipoEstabelecimento: "todos",
   });
+
+  const navigate = useNavigate();
 
   const updateField = (field: string, value: string) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
@@ -296,7 +298,15 @@ const Formulario = () => {
                 ✅ Atestado emitido e assinado por médico ativo, válido e aceito em todo território nacional.
               </p>
             </div>
-            <button className="cta-button w-full mt-6">
+            <button
+              className="cta-button w-full mt-6"
+              onClick={() => {
+                const dias = formData.diasAfastamento || "1";
+                const precoMap: Record<string, string> = { "1": "29,90", "2": "34,90", "3": "39,90", "4": "44,90", "5": "49,90", "6": "54,90", "7": "59,90" };
+                const valor = precoMap[dias] || "29,90";
+                navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valor}`);
+              }}
+            >
               Finalizar Pagamento
             </button>
           </div>
