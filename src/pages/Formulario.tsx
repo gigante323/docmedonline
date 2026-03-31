@@ -362,7 +362,7 @@ const Formulario = () => {
                 Os dados estão corretos
               </button>
               <button onClick={() => setStep(1)} className="form-nav-back px-8 bg-foreground/70 text-primary-foreground hover:bg-foreground/80">
-                Editar dados
+                Editar
               </button>
             </div>
           </div>
