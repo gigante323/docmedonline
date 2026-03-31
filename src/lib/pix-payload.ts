@@ -1,6 +1,10 @@
 // PIX EMV Payload Generator
 // Generates a valid BR Code (EMV) payload for static PIX payments
 
+function removeAccents(str: string): string {
+  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+
 function pad(id: string, value: string): string {
   const len = String(value.length).padStart(2, "0");
   return `${id}${len}${value}`;
