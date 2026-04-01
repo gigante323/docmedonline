@@ -1,72 +1,34 @@
-import { useState, useMemo, useRef, useEffect } from "react";
+import { useState, useMemo, useRef, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Copy, QrCode, Smartphone, HelpCircle, Upload, Download, CheckCircle, Loader2 } from "lucide-react";
+import { Copy, QrCode, Smartphone, HelpCircle, Download, CheckCircle, Loader2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import pixLogo from "@/assets/pix.svg";
-import googlePayLogo from "@/assets/googlepay.png";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { generatePixPayload } from "@/lib/pix-payload";
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
   const nome = searchParams.get("nome") || "Cliente";
   const valor = searchParams.get("valor") || "29,90";
   const orderId = searchParams.get("orderId") || "";
+  const paymentDataParam = searchParams.get("paymentData") || "";
   const { toast } = useToast();
   const [copied, setCopied] = useState(false);
-  const [receiptFile, setReceiptFile] = useState<File | null>(null);
-  const [receiptPreview, setReceiptPreview] = useState<string | null>(null);
-  const [uploading, setUploading] = useState(false);
-  const [receiptUploaded, setReceiptUploaded] = useState(false);
-  const [confirming, setConfirming] = useState(false);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
-  const [generating, setGenerating] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const [polling, setPolling] = useState(true);
 
-  const [pixConfig, setPixConfig] = useState({
-    pixKey: "",
-    merchantName: "MEDICINA ONLINE BRASIL",
-    merchantCity: "SAO PAULO",
-  });
-  const [pixLoading, setPixLoading] = useState(true);
+  // Parse FreePay payment data
+  const paymentData = useMemo(() => {
+    try {
+      if (paymentDataParam) return JSON.parse(decodeURIComponent(paymentDataParam));
+    } catch { /* ignore */ }
+    return null;
+  }, [paymentDataParam]);
 
-  useEffect(() => {
-    const fetchSettings = async () => {
-      const { data } = await supabase
-        .from("app_settings" as any)
-        .select("key, value")
-        .in("key", ["pix_key", "merchant_name", "merchant_city"]);
-
-      if (data) {
-        const settings: Record<string, string> = {};
-        (data as any[]).forEach((row: any) => { settings[row.key] = row.value; });
-        setPixConfig({
-          pixKey: settings.pix_key || "",
-          merchantName: settings.merchant_name || "MEDICINA ONLINE BRASIL",
-          merchantCity: settings.merchant_city || "SAO PAULO",
-        });
-      }
-      setPixLoading(false);
-    };
-    fetchSettings();
-  }, []);
-
-  // Generate PIX payload and QR code dynamically
-  const valorNumerico = useMemo(() => {
-    return parseFloat(valor.replace(",", ".")) || 29.9;
-  }, [valor]);
-
-  const pixPayload = useMemo(() => {
-    if (!pixConfig.pixKey) return "";
-    return generatePixPayload({
-      ...pixConfig,
-      amount: valorNumerico,
-      description: "Atestado Medico",
-      txId: orderId ? orderId.substring(0, 25) : "ATESTMED01",
-    });
-  }, [valorNumerico, orderId, pixConfig]);
+  // Extract PIX QR code and copy-paste code from FreePay response
+  const pixQrCode = paymentData?.pix?.qr_code || paymentData?.qr_code || paymentData?.pix?.qrcode || "";
+  const pixCopyPaste = paymentData?.pix?.qr_code_url || paymentData?.pix?.copy_paste || paymentData?.pix?.code || paymentData?.qr_code_url || pixQrCode;
 
   const vencimento = useMemo(() => {
     const now = new Date();
@@ -78,95 +40,64 @@ const Pagamento = () => {
     return `${dia}/${mes} às ${hora}h${min}`;
   }, []);
 
+  // Poll order status for automatic payment confirmation
+  const checkOrderStatus = useCallback(async () => {
+    if (!orderId || paymentConfirmed) return;
+    
+    const { data } = await supabase
+      .from("orders")
+      .select("status, pdf_url")
+      .eq("id", orderId)
+      .single();
+
+    if (data?.status === "paid" || data?.status === "approved") {
+      setPaymentConfirmed(true);
+      setPolling(false);
+      if (data.pdf_url) {
+        setPdfUrl(data.pdf_url);
+      }
+      toast({ title: "Pagamento confirmado!", description: "Seu atestado está pronto para download." });
+    }
+  }, [orderId, paymentConfirmed, toast]);
+
+  useEffect(() => {
+    if (!polling || !orderId) return;
+    const interval = setInterval(checkOrderStatus, 5000);
+    return () => clearInterval(interval);
+  }, [polling, orderId, checkOrderStatus]);
+
+  // Also listen via realtime
+  useEffect(() => {
+    if (!orderId) return;
+    const channel = supabase
+      .channel(`order-${orderId}`)
+      .on("postgres_changes", {
+        event: "UPDATE",
+        schema: "public",
+        table: "orders",
+        filter: `id=eq.${orderId}`,
+      }, (payload: any) => {
+        const newStatus = payload.new?.status;
+        if (newStatus === "paid" || newStatus === "approved") {
+          setPaymentConfirmed(true);
+          setPolling(false);
+          if (payload.new?.pdf_url) setPdfUrl(payload.new.pdf_url);
+          toast({ title: "Pagamento confirmado!", description: "Seu atestado está pronto para download." });
+        }
+      })
+      .subscribe();
+
+    return () => { supabase.removeChannel(channel); };
+  }, [orderId, toast]);
+
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(pixPayload);
+      await navigator.clipboard.writeText(pixCopyPaste);
       setCopied(true);
       toast({ title: "Pix Copia e Cola copiado!", description: "Cole no app do seu banco." });
       setTimeout(() => setCopied(false), 3000);
     } catch {
       toast({ title: "Erro ao copiar", description: "Tente copiar manualmente.", variant: "destructive" });
-    }
-  };
-
-  const handleFileSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    if (!file.type.startsWith("image/") && file.type !== "application/pdf") {
-      toast({ title: "Arquivo inválido", description: "Envie uma imagem ou PDF do comprovante.", variant: "destructive" });
-      return;
-    }
-
-    if (file.size > 10 * 1024 * 1024) {
-      toast({ title: "Arquivo muito grande", description: "O arquivo deve ter no máximo 10MB.", variant: "destructive" });
-      return;
-    }
-
-    setReceiptFile(file);
-    if (file.type.startsWith("image/")) {
-      const reader = new FileReader();
-      reader.onload = (ev) => setReceiptPreview(ev.target?.result as string);
-      reader.readAsDataURL(file);
-    } else {
-      setReceiptPreview(null);
-    }
-  };
-
-  const handleUploadReceipt = async () => {
-    if (!receiptFile || !orderId) return;
-    setUploading(true);
-
-    try {
-      const ext = receiptFile.name.split(".").pop() || "png";
-      const fileName = `receipt_${orderId}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("receipts")
-        .upload(fileName, receiptFile, { upsert: true });
-
-      if (uploadError) throw uploadError;
-
-      const { data: urlData } = supabase.storage
-        .from("receipts")
-        .getPublicUrl(fileName);
-
-      await (supabase
-        .from("orders")
-        .update({ receipt_url: urlData.publicUrl, status: "receipt_uploaded" }) as any)
-        .eq("id", orderId);
-
-      setReceiptUploaded(true);
-      toast({ title: "Comprovante enviado!", description: "Agora confirme seu pagamento." });
-    } catch (err) {
-      console.error(err);
-      toast({ title: "Erro ao enviar", description: "Tente novamente.", variant: "destructive" });
-    } finally {
-      setUploading(false);
-    }
-  };
-
-  const handleConfirmPayment = async () => {
-    if (!orderId) return;
-    setConfirming(true);
-    setGenerating(true);
-
-    try {
-      const { data, error } = await supabase.functions.invoke("generate-certificate", {
-        body: { orderId },
-      });
-
-      if (error) throw error;
-
-      setPdfUrl(data.pdfUrl);
-      setPaymentConfirmed(true);
-      toast({ title: "Pagamento confirmado!", description: "Seu atestado está pronto para download." });
-    } catch (err) {
-      console.error(err);
-      toast({ title: "Erro ao gerar atestado", description: "Tente novamente.", variant: "destructive" });
-    } finally {
-      setConfirming(false);
-      setGenerating(false);
     }
   };
 
@@ -212,29 +143,33 @@ const Pagamento = () => {
               Use o app de seu banco ou carteira digital para escanear o código QR abaixo:
             </p>
 
-            {/* QR Code gerado dinamicamente */}
+            {/* QR Code */}
             <div className="flex justify-center mb-6">
               <div className="bg-white p-4 rounded-xl inline-block">
-                <QRCodeSVG
-                  value={pixPayload}
-                  size={224}
-                  level="M"
-                  includeMargin={false}
-                />
+                {pixQrCode ? (
+                  <QRCodeSVG value={pixQrCode} size={224} level="M" includeMargin={false} />
+                ) : (
+                  <div className="w-56 h-56 flex items-center justify-center">
+                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  </div>
+                )}
               </div>
             </div>
 
             {/* Pix Copia e Cola */}
-            <div className="mb-4">
-              <p className="text-muted-foreground text-xs mb-2">Pix Copia e Cola:</p>
-              <div className="bg-muted rounded-lg p-3 text-xs text-foreground break-all font-mono max-h-20 overflow-y-auto">
-                {pixPayload}
+            {pixCopyPaste && (
+              <div className="mb-4">
+                <p className="text-muted-foreground text-xs mb-2">Pix Copia e Cola:</p>
+                <div className="bg-muted rounded-lg p-3 text-xs text-foreground break-all font-mono max-h-20 overflow-y-auto">
+                  {pixCopyPaste}
+                </div>
               </div>
-            </div>
+            )}
 
             <button
               onClick={handleCopy}
-              className="w-full py-3.5 rounded-lg bg-primary text-primary-foreground font-bold text-sm tracking-wide hover:opacity-90 transition-opacity flex items-center justify-center gap-2"
+              disabled={!pixCopyPaste}
+              className="w-full py-3.5 rounded-lg bg-primary text-primary-foreground font-bold text-sm tracking-wide hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Copy className="w-4 h-4" />
               {copied ? "✓ COPIADO!" : "COPIAR PIX COPIA E COLA"}
@@ -242,111 +177,12 @@ const Pagamento = () => {
 
             {!paymentConfirmed && (
               <div className="mt-4 bg-amber-50 border border-amber-200 rounded-lg py-3 px-4 flex items-center justify-center gap-2">
-                <span className="text-lg">⏳</span>
-                <span className="text-amber-700 font-medium text-sm">Aguardando pagamento...</span>
+                <Loader2 className="w-4 h-4 animate-spin text-amber-600" />
+                <span className="text-amber-700 font-medium text-sm">Aguardando confirmação do pagamento...</span>
               </div>
             )}
           </div>
         </div>
-
-        {/* Upload Receipt Section */}
-        {!paymentConfirmed && (
-          <div className="border border-border rounded-xl p-6 mb-6">
-            <h3 className="text-lg font-bold text-foreground mb-4 flex items-center gap-2">
-              <Upload className="w-5 h-5 text-primary" />
-              Enviar Comprovante de Pagamento
-            </h3>
-            <p className="text-muted-foreground text-sm mb-4">
-              Após realizar o pagamento via Pix, envie o comprovante abaixo para liberar o download do seu atestado.
-            </p>
-
-            <input
-              type="file"
-              ref={fileInputRef}
-              accept="image/*,application/pdf"
-              className="hidden"
-              onChange={handleFileSelect}
-            />
-
-            {!receiptFile ? (
-              <button
-                onClick={() => fileInputRef.current?.click()}
-                className="w-full border-2 border-dashed border-border rounded-xl p-8 text-center hover:border-primary/50 hover:bg-primary/5 transition-all cursor-pointer"
-              >
-                <Upload className="w-10 h-10 text-muted-foreground mx-auto mb-3" />
-                <p className="text-foreground font-medium">Clique para selecionar o comprovante</p>
-                <p className="text-muted-foreground text-xs mt-1">Imagem ou PDF • Máximo 10MB</p>
-              </button>
-            ) : (
-              <div className="space-y-4">
-                {receiptPreview && (
-                  <div className="flex justify-center">
-                    <img src={receiptPreview} alt="Comprovante" className="max-h-48 rounded-lg border border-border" />
-                  </div>
-                )}
-                <div className="flex items-center gap-2 bg-muted/50 rounded-lg p-3">
-                  <CheckCircle className="w-5 h-5 text-green-600 flex-shrink-0" />
-                  <span className="text-foreground text-sm truncate">{receiptFile.name}</span>
-                  <button
-                    onClick={() => {
-                      setReceiptFile(null);
-                      setReceiptPreview(null);
-                      setReceiptUploaded(false);
-                      if (fileInputRef.current) fileInputRef.current.value = "";
-                    }}
-                    className="ml-auto text-muted-foreground text-xs hover:text-foreground"
-                  >
-                    Trocar
-                  </button>
-                </div>
-
-                {!receiptUploaded && (
-                  <button
-                    onClick={handleUploadReceipt}
-                    disabled={uploading}
-                    className="w-full py-3 rounded-lg bg-primary text-primary-foreground font-bold text-sm hover:opacity-90 transition-opacity disabled:opacity-50"
-                  >
-                    {uploading ? (
-                      <span className="flex items-center justify-center gap-2">
-                        <Loader2 className="w-4 h-4 animate-spin" /> Enviando...
-                      </span>
-                    ) : (
-                      "Enviar Comprovante"
-                    )}
-                  </button>
-                )}
-              </div>
-            )}
-
-            {/* Já fiz o pagamento - always visible, disabled until receipt uploaded */}
-            <button
-              onClick={handleConfirmPayment}
-              disabled={!receiptUploaded || confirming}
-              className={`w-full mt-4 py-4 rounded-xl font-bold text-base transition-all shadow-lg flex items-center justify-center gap-2 ${
-                receiptUploaded
-                  ? "bg-green-600 text-white hover:bg-green-700 cursor-pointer"
-                  : "bg-muted text-muted-foreground cursor-not-allowed"
-              }`}
-            >
-              {confirming ? (
-                <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
-                  {generating ? "Gerando atestado..." : "Confirmando..."}
-                </>
-              ) : (
-                <>
-                  <CheckCircle className="w-5 h-5" />
-                  Já fiz o pagamento
-                </>
-              )}
-            </button>
-            {!receiptUploaded && (
-              <p className="text-muted-foreground text-xs text-center mt-2">
-                Envie o comprovante acima para liberar este botão
-              </p>
-            )}
-          </div>
-        )}
 
         {/* Download Section */}
         {paymentConfirmed && pdfUrl && (
@@ -365,6 +201,17 @@ const Pagamento = () => {
               <Download className="w-6 h-6" />
               Baixar Atestado em PDF
             </a>
+          </div>
+        )}
+
+        {paymentConfirmed && !pdfUrl && (
+          <div className="border-2 border-green-500 bg-green-50 dark:bg-green-950/20 rounded-xl p-6 mb-6 text-center">
+            <CheckCircle className="w-12 h-12 text-green-600 mx-auto mb-4" />
+            <h3 className="text-xl font-bold text-foreground mb-2">Pagamento Confirmado!</h3>
+            <p className="text-muted-foreground text-sm mb-4">
+              Seu atestado está sendo gerado. Aguarde alguns instantes...
+            </p>
+            <Loader2 className="w-6 h-6 animate-spin text-green-600 mx-auto" />
           </div>
         )}
 
@@ -393,7 +240,7 @@ const Pagamento = () => {
                 <Smartphone className="w-5 h-5 text-muted-foreground" />
               </div>
               <p className="text-muted-foreground text-sm leading-relaxed">
-                Envie o comprovante e confirme o pagamento para receber o atestado.
+                O pagamento é confirmado automaticamente em segundos.
               </p>
             </div>
           </div>
@@ -417,10 +264,6 @@ const Pagamento = () => {
                 ajuda.medicinaonline.com
               </a>
             </p>
-          </div>
-          <div className="mt-6 flex items-center justify-center gap-2">
-            <span className="text-muted-foreground text-sm">Pagamento seguro via</span>
-            <img src={googlePayLogo} alt="Google Pay" className="h-6" />
           </div>
         </div>
       </div>

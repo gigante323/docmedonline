@@ -1,0 +1,127 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "jsr:@supabase/supabase-js@2";
+
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers":
+    "authorization, x-client-info, apikey, content-type",
+};
+
+Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") {
+    return new Response("ok", { headers: corsHeaders });
+  }
+
+  try {
+    const { orderId } = await req.json();
+    if (!orderId) {
+      return new Response(JSON.stringify({ error: "orderId is required" }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
+    const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+    const supabase = createClient(supabaseUrl, supabaseKey);
+
+    // Fetch order
+    const { data: order, error: orderErr } = await supabase
+      .from("orders")
+      .select("*")
+      .eq("id", orderId)
+      .single();
+
+    if (orderErr || !order) {
+      return new Response(JSON.stringify({ error: "Order not found" }), {
+        status: 404,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const publicKey = Deno.env.get("FREEPAY_PUBLIC_KEY")!;
+    const secretKey = Deno.env.get("FREEPAY_SECRET_KEY")!;
+    const authHeader =
+      "Basic " + btoa(`${publicKey}:${secretKey}`);
+
+    // Amount in cents
+    const amountCents = Math.round(order.valor * 100);
+
+    // Extract CPF digits
+    const cpfDigits = order.cpf.replace(/\D/g, "");
+
+    const postbackUrl = `${supabaseUrl}/functions/v1/payment-webhook`;
+
+    const body = {
+      amount: amountCents,
+      payment_method: "pix",
+      postback_url: postbackUrl,
+      customer: {
+        name: order.nome_completo,
+        email: order.email,
+        phone: order.telefone.replace(/\D/g, ""),
+        document: {
+          type: "cpf",
+          number: cpfDigits,
+        },
+      },
+      items: [
+        {
+          title: "Atestado Médico Online",
+          unit_price: amountCents,
+          quantity: 1,
+          tangible: false,
+        },
+      ],
+      metadata: {
+        order_id: orderId,
+      },
+    };
+
+    const response = await fetch(
+      "https://api.freepaybrasil.com/v1/payment-transaction/create",
+      {
+        method: "POST",
+        headers: {
+          authorization: authHeader,
+          "Content-Type": "application/json",
+          accept: "application/json",
+        },
+        body: JSON.stringify(body),
+      }
+    );
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      console.error("FreePay error:", JSON.stringify(data));
+      return new Response(
+        JSON.stringify({ error: "Payment gateway error", details: data }),
+        {
+          status: response.status,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        }
+      );
+    }
+
+    // Save transaction ID to order
+    await supabase
+      .from("orders")
+      .update({
+        status: "awaiting_payment",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", orderId);
+
+    return new Response(JSON.stringify(data), {
+      status: 200,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  } catch (err) {
+    console.error("Error:", err);
+    return new Response(JSON.stringify({ error: "Internal error" }), {
+      status: 500,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
+});
