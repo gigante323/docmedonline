@@ -26,9 +26,9 @@ const Pagamento = () => {
     return null;
   }, [paymentDataParam]);
 
-  // Extract PIX QR code and copy-paste code from FreePay response
-  const pixQrCode = paymentData?.pix?.qr_code || paymentData?.qr_code || paymentData?.pix?.qrcode || "";
-  const pixCopyPaste = paymentData?.pix?.qr_code_url || paymentData?.pix?.copy_paste || paymentData?.pix?.code || paymentData?.qr_code_url || pixQrCode;
+  // Extract PIX QR code from FreePay response: data.pix.qr_code contains the EMV payload
+  const pixQrCode = paymentData?.data?.pix?.qr_code || paymentData?.pix?.qr_code || "";
+  const pixCopyPaste = pixQrCode;
 
   const vencimento = useMemo(() => {
     const now = new Date();
