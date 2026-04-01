@@ -71,6 +71,7 @@ const Formulario = () => {
   });
 
   const navigate = useNavigate();
+  const [submitting, setSubmitting] = useState(false);
 
   const formatCPF = (value: string): string => {
     const digits = value.replace(/\D/g, "").slice(0, 11);
@@ -391,8 +392,11 @@ const Formulario = () => {
               </p>
             </div>
             <button
-              className="cta-button w-full mt-6"
+              className="cta-button w-full mt-6 disabled:opacity-60 disabled:cursor-not-allowed"
+              disabled={submitting}
               onClick={async () => {
+                if (submitting) return;
+                setSubmitting(true);
                 const dias = formData.diasAfastamento || "1";
                 const precoMap: Record<string, string> = { "1": "29.90", "2": "34.90", "3": "39.90", "4": "44.90", "5": "49.90", "6": "54.90", "7": "59.90" };
                 const valorNum = precoMap[dias] || "29.90";
@@ -436,13 +440,14 @@ const Formulario = () => {
                   // Pass payment data to pagamento page
                   const paymentDataParam = paymentData ? encodeURIComponent(JSON.stringify(paymentData)) : "";
                   navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${data.id}&paymentData=${paymentDataParam}`);
-                } catch (err) {
+              } catch (err) {
                   console.error(err);
                   toast.error("Erro ao salvar pedido. Tente novamente.");
+                  setSubmitting(false);
                 }
               }}
             >
-              Finalizar Pagamento
+              {submitting ? "Gerando pagamento..." : "Finalizar Pagamento"}
             </button>
           </div>
         );
