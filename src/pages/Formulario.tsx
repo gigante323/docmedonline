@@ -440,13 +440,14 @@ const Formulario = () => {
                   // Pass payment data to pagamento page
                   const paymentDataParam = paymentData ? encodeURIComponent(JSON.stringify(paymentData)) : "";
                   navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${data.id}&paymentData=${paymentDataParam}`);
-                } catch (err) {
+              } catch (err) {
                   console.error(err);
                   toast.error("Erro ao salvar pedido. Tente novamente.");
+                  setSubmitting(false);
                 }
               }}
             >
-              Finalizar Pagamento
+              {submitting ? "Gerando pagamento..." : "Finalizar Pagamento"}
             </button>
           </div>
         );
