@@ -113,10 +113,13 @@ const Pagamento = () => {
       <div className="max-w-2xl mx-auto px-4 py-8">
         {/* Header */}
         <div className="text-center mb-6">
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground flex items-center justify-center gap-3">
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground">
             Código Pix gerado!
-            <img src={pixLogo} alt="Pix" className="inline-block h-8 ml-2" />
           </h1>
+          <div className="flex items-center justify-center gap-2 mt-3">
+            <span className="text-muted-foreground text-sm font-medium">Pagamento Seguro via</span>
+            <img src={pixLogo} alt="Pix" className="inline-block h-7" />
+          </div>
         </div>
 
         <p className="text-center text-muted-foreground mb-8 leading-relaxed">
