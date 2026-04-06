@@ -63,19 +63,45 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
     setShowAll(false);
 
     try {
-      const query = `Unimed ${cidade || ""} ${estado || ""}`.trim();
+      const location = `${cidade || ""} ${estado || ""}`.trim();
+      const queries = [
+        `hospital público ${location}`,
+        `Unimed ${location}`,
+        `Hapvida ${location}`,
+        `UPA ${location}`,
+        `clínica médica ${location}`,
+      ];
 
-      const { data, error: fnError } = await supabase.functions.invoke("search-places", {
-        body: { query },
-      });
+      const results: Unidade[] = [];
+      const seenIds = new Set<string>();
 
-      if (fnError) {
-        setError("Erro ao buscar unidades. Tente novamente.");
-        setLoading(false);
-        return;
+      const responses = await Promise.all(
+        queries.map((query) =>
+          supabase.functions.invoke("search-places", { body: { query } })
+        )
+      );
+
+      for (const { data, error: fnError } of responses) {
+        if (fnError || !data?.results) continue;
+        for (const u of data.results as Unidade[]) {
+          if (!seenIds.has(u.placeId)) {
+            seenIds.add(u.placeId);
+            results.push(u);
+          }
+        }
       }
 
-      const results: Unidade[] = data?.results || [];
+      // Sort by distance if user location available, otherwise by rating
+      if (userLocation) {
+        results.sort(
+          (a, b) =>
+            calcDistance(userLocation.lat, userLocation.lng, a.lat, a.lng) -
+            calcDistance(userLocation.lat, userLocation.lng, b.lat, b.lng)
+        );
+      } else {
+        results.sort((a, b) => (b.rating || 0) - (a.rating || 0));
+      }
+
       setUnidades(results);
       if (results.length === 0) {
         setError("Nenhuma unidade encontrada na sua região.");
@@ -85,7 +111,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
     } finally {
       setLoading(false);
     }
-  }, [cidade, estado, cep]);
+  }, [cidade, estado, cep, userLocation]);
 
   useEffect(() => {
     searchUnidades();
