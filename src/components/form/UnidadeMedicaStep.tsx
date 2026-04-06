@@ -65,11 +65,11 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
     try {
       const location = `${cidade || ""} ${estado || ""}`.trim();
       const queries = [
+        `hospital ${location}`,
         `hospital público ${location}`,
-        `Unimed ${location}`,
-        `Hapvida ${location}`,
-        `UPA ${location}`,
-        `clínica médica ${location}`,
+        `hospital Unimed ${location}`,
+        `hospital Hapvida ${location}`,
+        `UPA pronto atendimento ${location}`,
       ];
 
       const results: Unidade[] = [];
@@ -77,7 +77,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
 
       const responses = await Promise.all(
         queries.map((query) =>
-          supabase.functions.invoke("search-places", { body: { query } })
+          supabase.functions.invoke("search-places", { body: { query, type: "hospital" } })
         )
       );
 
