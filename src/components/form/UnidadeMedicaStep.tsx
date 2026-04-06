@@ -90,19 +90,23 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
         }
       }
 
-      // Sort by distance if user location available, otherwise by rating
-      if (userLocation) {
-        results.sort(
-          (a, b) =>
+      // Prioritize Unimed, then sort by distance or rating
+      const isUnimed = (name: string) => name.toLowerCase().includes("unimed");
+      results.sort((a, b) => {
+        const aUni = isUnimed(a.name) ? 0 : 1;
+        const bUni = isUnimed(b.name) ? 0 : 1;
+        if (aUni !== bUni) return aUni - bUni;
+        if (userLocation) {
+          return (
             calcDistance(userLocation.lat, userLocation.lng, a.lat, a.lng) -
             calcDistance(userLocation.lat, userLocation.lng, b.lat, b.lng)
-        );
-      } else {
-        results.sort((a, b) => (b.rating || 0) - (a.rating || 0));
-      }
+          );
+        }
+        return (b.rating || 0) - (a.rating || 0);
+      });
 
-      // Keep only top 8
-      setUnidades(results.slice(0, 8));
+      // Keep only top 12
+      setUnidades(results.slice(0, 12));
       if (results.length === 0) {
         setError("Nenhuma unidade encontrada na sua região.");
       }
