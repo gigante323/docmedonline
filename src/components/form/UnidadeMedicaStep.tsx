@@ -37,7 +37,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [showAll, setShowAll] = useState(false);
+  
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   // Try to get user location for distance calculation
@@ -59,7 +59,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
     setLoading(true);
     setError("");
     setUnidades([]);
-    setShowAll(false);
+    
 
     try {
       const location = `${cidade || ""} ${estado || ""}`.trim();
@@ -101,7 +101,8 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
         results.sort((a, b) => (b.rating || 0) - (a.rating || 0));
       }
 
-      setUnidades(results);
+      // Keep only top 8
+      setUnidades(results.slice(0, 8));
       if (results.length === 0) {
         setError("Nenhuma unidade encontrada na sua região.");
       }
@@ -116,11 +117,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
     searchUnidades();
   }, [searchUnidades]);
 
-  const filtered = unidades;
-
-  const INITIAL_SHOW = 5;
-  const visible = showAll ? filtered : filtered.slice(0, INITIAL_SHOW);
-  const remaining = filtered.length - INITIAL_SHOW;
+  const visible = unidades;
 
   return (
     <div>
@@ -142,16 +139,10 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
         <p className="text-muted-foreground text-sm py-4">{error}</p>
       )}
 
-      {!loading && filtered.length === 0 && unidades.length > 0 && (
-        <p className="text-muted-foreground text-sm py-4">
-          Nenhum hospital encontrado na sua região.
-        </p>
-      )}
-
-      {!loading && filtered.length > 0 && (
+      {!loading && visible.length > 0 && (
         <>
           <p className="text-muted-foreground text-sm mb-3">
-            {filtered.length} unidade{filtered.length !== 1 ? "s" : ""} encontrada{filtered.length !== 1 ? "s" : ""}:
+            {visible.length} hospital{visible.length !== 1 ? "is" : ""} encontrado{visible.length !== 1 ? "s" : ""}:
           </p>
           <div className="space-y-3 max-h-[450px] overflow-y-auto pr-1">
             {visible.map((u) => {
@@ -186,15 +177,6 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
               );
             })}
           </div>
-
-          {!showAll && remaining > 0 && (
-            <button
-              onClick={() => setShowAll(true)}
-              className="w-full mt-3 py-3 rounded-xl border border-border bg-card text-primary font-medium text-sm hover:bg-primary/5 transition-colors"
-            >
-              Ver Mais Resultados ({remaining} restantes)
-            </button>
-          )}
         </>
       )}
     </div>
