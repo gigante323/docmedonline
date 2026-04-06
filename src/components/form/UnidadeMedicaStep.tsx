@@ -21,7 +21,7 @@ interface Props {
   selected?: string;
 }
 
-type FilterType = "todos" | "hospital" | "clinica";
+
 
 function calcDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
