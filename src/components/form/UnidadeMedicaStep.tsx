@@ -117,11 +117,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
     searchUnidades();
   }, [searchUnidades]);
 
-  const filtered = unidades;
-
-  const INITIAL_SHOW = 5;
-  const visible = showAll ? filtered : filtered.slice(0, INITIAL_SHOW);
-  const remaining = filtered.length - INITIAL_SHOW;
+  const visible = unidades;
 
   return (
     <div>
