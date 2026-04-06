@@ -139,16 +139,10 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
         <p className="text-muted-foreground text-sm py-4">{error}</p>
       )}
 
-      {!loading && filtered.length === 0 && unidades.length > 0 && (
-        <p className="text-muted-foreground text-sm py-4">
-          Nenhum hospital encontrado na sua região.
-        </p>
-      )}
-
-      {!loading && filtered.length > 0 && (
+      {!loading && visible.length > 0 && (
         <>
           <p className="text-muted-foreground text-sm mb-3">
-            {filtered.length} unidade{filtered.length !== 1 ? "s" : ""} encontrada{filtered.length !== 1 ? "s" : ""}:
+            {visible.length} hospital{visible.length !== 1 ? "is" : ""} encontrado{visible.length !== 1 ? "s" : ""}:
           </p>
           <div className="space-y-3 max-h-[450px] overflow-y-auto pr-1">
             {visible.map((u) => {
@@ -183,15 +177,6 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
               );
             })}
           </div>
-
-          {!showAll && remaining > 0 && (
-            <button
-              onClick={() => setShowAll(true)}
-              className="w-full mt-3 py-3 rounded-xl border border-border bg-card text-primary font-medium text-sm hover:bg-primary/5 transition-colors"
-            >
-              Ver Mais Resultados ({remaining} restantes)
-            </button>
-          )}
         </>
       )}
     </div>
