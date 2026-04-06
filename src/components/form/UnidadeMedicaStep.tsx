@@ -21,7 +21,7 @@ interface Props {
   selected?: string;
 }
 
-type FilterType = "todos" | "hospital" | "clinica";
+
 
 function calcDistance(lat1: number, lng1: number, lat2: number, lng2: number): number {
   const R = 6371;
@@ -37,7 +37,6 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState<FilterType>("todos");
   const [showAll, setShowAll] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
@@ -65,11 +64,11 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
     try {
       const location = `${cidade || ""} ${estado || ""}`.trim();
       const queries = [
+        `hospital ${location}`,
         `hospital público ${location}`,
-        `Unimed ${location}`,
-        `Hapvida ${location}`,
-        `UPA ${location}`,
-        `clínica médica ${location}`,
+        `hospital Unimed ${location}`,
+        `hospital Hapvida ${location}`,
+        `UPA pronto atendimento ${location}`,
       ];
 
       const results: Unidade[] = [];
@@ -77,7 +76,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
 
       const responses = await Promise.all(
         queries.map((query) =>
-          supabase.functions.invoke("search-places", { body: { query } })
+          supabase.functions.invoke("search-places", { body: { query, type: "hospital" } })
         )
       );
 
@@ -117,9 +116,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
     searchUnidades();
   }, [searchUnidades]);
 
-  const filtered = filter === "todos"
-    ? unidades
-    : unidades.filter((u) => u.category === filter);
+  const filtered = unidades;
 
   const INITIAL_SHOW = 5;
   const visible = showAll ? filtered : filtered.slice(0, INITIAL_SHOW);
@@ -128,35 +125,11 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
   return (
     <div>
       <h2 className="text-2xl font-bold text-foreground mb-4">
-        Selecione a Unidade Médica Parceira
+        Selecione o Hospital
       </h2>
       <p className="text-muted-foreground mb-4">
-        📍 Unidades disponíveis em <strong>{cidade || "-"} - {estado || ""}</strong>. Escolha a unidade que constará no seu atestado digital.
+        🏥 Hospitais disponíveis em <strong>{cidade || "-"} - {estado || ""}</strong>. Escolha o hospital que constará no seu atestado digital.
       </p>
-
-      {/* Filter tabs */}
-      <div className="mb-4">
-        <p className="text-foreground font-medium text-sm mb-2">Tipo de estabelecimento:</p>
-        <div className="flex gap-2 flex-wrap">
-          {([
-            { key: "todos", label: "🏥 Todos" },
-            { key: "hospital", label: "🏥 Hospitais" },
-            { key: "clinica", label: "🏥 Clínicas" },
-          ] as const).map((t) => (
-            <button
-              key={t.key}
-              onClick={() => { setFilter(t.key); setShowAll(false); }}
-              className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-                filter === t.key
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-muted text-muted-foreground hover:bg-muted/80"
-              }`}
-            >
-              {t.label}
-            </button>
-          ))}
-        </div>
-      </div>
 
       {loading && (
         <div className="flex items-center gap-2 text-muted-foreground py-8 justify-center">
@@ -171,7 +144,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
 
       {!loading && filtered.length === 0 && unidades.length > 0 && (
         <p className="text-muted-foreground text-sm py-4">
-          Nenhuma unidade do tipo "{filter === "hospital" ? "Hospital" : "Clínica"}" encontrada. Tente o filtro "Todos".
+          Nenhum hospital encontrado na sua região.
         </p>
       )}
 
