@@ -144,7 +144,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
 
       {!loading && filtered.length === 0 && unidades.length > 0 && (
         <p className="text-muted-foreground text-sm py-4">
-          Nenhuma unidade do tipo "{filter === "hospital" ? "Hospital" : "Clínica"}" encontrada. Tente o filtro "Todos".
+          Nenhum hospital encontrado na sua região.
         </p>
       )}
 
