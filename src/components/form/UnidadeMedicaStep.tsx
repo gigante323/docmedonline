@@ -37,7 +37,6 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
   const [unidades, setUnidades] = useState<Unidade[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
-  const [filter, setFilter] = useState<FilterType>("todos");
   const [showAll, setShowAll] = useState(false);
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
