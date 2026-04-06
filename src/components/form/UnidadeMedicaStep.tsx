@@ -59,7 +59,7 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
     setLoading(true);
     setError("");
     setUnidades([]);
-    setShowAll(false);
+    
 
     try {
       const location = `${cidade || ""} ${estado || ""}`.trim();
