@@ -101,7 +101,8 @@ const UnidadeMedicaStep = ({ cidade, estado, cep, onSelect, selected }: Props) =
         results.sort((a, b) => (b.rating || 0) - (a.rating || 0));
       }
 
-      setUnidades(results);
+      // Keep only top 8
+      setUnidades(results.slice(0, 8));
       if (results.length === 0) {
         setError("Nenhuma unidade encontrada na sua região.");
       }
