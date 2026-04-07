@@ -10,6 +10,7 @@ import {
 import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+  AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
@@ -36,6 +37,7 @@ const AdminOrdersTab = () => {
   const [receiptDialog, setReceiptDialog] = useState(false);
   const [approving, setApproving] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deletingAll, setDeletingAll] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
   const { toast } = useToast();
 
@@ -101,6 +103,17 @@ const AdminOrdersTab = () => {
     setDeleteTarget(null);
   };
 
+  const handleDeleteAll = async () => {
+    setDeletingAll(true);
+    const ids = filtered.map((o) => o.id);
+    for (const id of ids) {
+      await supabase.from("orders").delete().eq("id", id);
+    }
+    toast({ title: `${ids.length} pedido(s) apagado(s)` });
+    fetchOrders();
+    setDeletingAll(false);
+  };
+
   const getFilteredByTab = (list: Order[]) => {
     switch (activeTab) {
       case "pending":
@@ -161,6 +174,35 @@ const AdminOrdersTab = () => {
         >
           <RefreshCw className="w-4 h-4 text-muted-foreground" />
         </button>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <button
+              className="px-3 py-2 rounded-lg border border-destructive text-destructive hover:bg-destructive/10 transition-colors text-sm flex items-center gap-1"
+              disabled={filtered.length === 0}
+            >
+              <Trash2 className="w-4 h-4" />
+              Apagar Todos
+            </button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Apagar todos os pedidos visíveis?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Esta ação irá apagar {filtered.length} pedido(s) da aba atual. Essa ação não pode ser desfeita.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeleteAll}
+                disabled={deletingAll}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deletingAll ? "Apagando..." : "Apagar Todos"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
       </div>
 
       {/* Stats */}

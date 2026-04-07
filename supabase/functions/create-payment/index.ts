@@ -113,6 +113,21 @@ Deno.serve(async (req) => {
       })
       .eq("id", orderId);
 
+    // Notify Utmify - waiting_payment
+    try {
+      await fetch(`${supabaseUrl}/functions/v1/notify-utmify`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          authorization: `Bearer ${supabaseKey}`,
+        },
+        body: JSON.stringify({ order, status: "waiting_payment" }),
+      });
+      console.log(`Utmify notified: waiting_payment for order ${orderId}`);
+    } catch (e) {
+      console.error("Failed to notify Utmify:", e);
+    }
+
     return new Response(JSON.stringify(data), {
       status: 200,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
