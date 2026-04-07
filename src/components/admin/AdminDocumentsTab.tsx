@@ -49,6 +49,7 @@ const AdminDocumentsTab = () => {
   const openEdit = (order: Order) => {
     setEditOrder(order);
     setFormData({
+      created_at: order.created_at ? new Date(order.created_at).toISOString().slice(0, 16) : "",
       nome_completo: order.nome_completo,
       cpf: order.cpf,
       data_nascimento: order.data_nascimento,
@@ -215,7 +216,8 @@ const AdminDocumentsTab = () => {
           </DialogHeader>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
-            {[
+          {[
+              { label: "Data de Emissão", field: "created_at", type: "datetime-local" },
               { label: "Nome Completo", field: "nome_completo", type: "text" },
               { label: "CPF", field: "cpf", type: "text" },
               { label: "Data Nascimento", field: "data_nascimento", type: "date" },
