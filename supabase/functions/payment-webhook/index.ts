@@ -56,8 +56,30 @@ Deno.serve(async (req) => {
 
     console.log(`Order ${orderId} updated to ${internalStatus}`);
 
-    // If paid, auto-generate certificate
+    // If paid, auto-generate certificate and notify Utmify
     if (internalStatus === "paid") {
+      // Fetch order data for Utmify notification
+      const { data: orderData } = await supabase
+        .from("orders")
+        .select("*")
+        .eq("id", orderId)
+        .single();
+
+      // Notify Utmify - paid
+      try {
+        await fetch(`${supabaseUrl}/functions/v1/notify-utmify`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            authorization: `Bearer ${supabaseKey}`,
+          },
+          body: JSON.stringify({ order: orderData, status: "paid" }),
+        });
+        console.log(`Utmify notified: paid for order ${orderId}`);
+      } catch (e) {
+        console.error("Failed to notify Utmify:", e);
+      }
+
       try {
         await fetch(`${supabaseUrl}/functions/v1/generate-certificate`, {
           method: "POST",
