@@ -8,23 +8,32 @@ import { supabase } from "@/integrations/supabase/client";
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
-  const nome = searchParams.get("nome") || "Cliente";
-  const valor = searchParams.get("valor") || "29,90";
-  const orderId = searchParams.get("orderId") || "";
-  const paymentDataParam = searchParams.get("paymentData") || "";
   const { toast } = useToast();
+
+  // Restore from sessionStorage if URL params are missing (page refresh)
+  const savedPayment = useMemo(() => {
+    try {
+      const saved = sessionStorage.getItem("payment_data");
+      return saved ? JSON.parse(saved) : null;
+    } catch { return null; }
+  }, []);
+
+  const nome = searchParams.get("nome") || savedPayment?.nome || "Cliente";
+  const valor = searchParams.get("valor") || savedPayment?.valor || "29,90";
+  const orderId = searchParams.get("orderId") || savedPayment?.orderId || "";
+  const paymentDataParam = searchParams.get("paymentData") || "";
   const [copied, setCopied] = useState(false);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [polling, setPolling] = useState(true);
 
-  // Parse FreePay payment data
+  // Parse FreePay payment data — from URL or sessionStorage
   const paymentData = useMemo(() => {
     try {
       if (paymentDataParam) return JSON.parse(decodeURIComponent(paymentDataParam));
     } catch { /* ignore */ }
-    return null;
-  }, [paymentDataParam]);
+    return savedPayment?.paymentData || null;
+  }, [paymentDataParam, savedPayment]);
 
   // Extract PIX QR code from FreePay response: data.pix.qr_code contains the EMV payload
   const pixQrCode = paymentData?.data?.pix?.qr_code || paymentData?.pix?.qr_code || "";

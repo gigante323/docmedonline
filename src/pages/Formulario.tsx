@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback } from "react";
+import { useState, useMemo, useCallback, useEffect } from "react";
 import logoImg from "@/assets/logo.png";
 import modeloAtestadoImg from "@/assets/modelo-atestado.png";
 import { Link, useNavigate } from "react-router-dom";
@@ -46,29 +46,47 @@ const Formulario = () => {
     return { date, time };
   }, []);
 
-  const [step, setStep] = useState(1);
-  const [formData, setFormData] = useState({
-    tipoAtestado: "",
-    doenca: "",
-    dataInicio: brasiliaDate.date,
-    horarioChegada: brasiliaDate.time,
-    diasAfastamento: "",
-    nomeCompleto: "",
-    dataNascimento: "",
-    cpf: "",
-    email: "",
-    telefone: "",
-    cep: "",
-    estado: "",
-    cidade: "",
-    rua: "",
-    numero: "",
-    bairro: "",
-    complemento: "",
-    tipoEstabelecimento: "todos",
-    unidadeSelecionada: "",
-    unidadeNome: "",
+  const [step, setStep] = useState(() => {
+    const saved = sessionStorage.getItem("form_step");
+    return saved ? Number(saved) : 1;
   });
+  const [formData, setFormData] = useState(() => {
+    const saved = sessionStorage.getItem("form_data");
+    if (saved) {
+      try { return JSON.parse(saved); } catch { /* ignore */ }
+    }
+    return {
+      tipoAtestado: "",
+      doenca: "",
+      dataInicio: brasiliaDate.date,
+      horarioChegada: brasiliaDate.time,
+      diasAfastamento: "",
+      nomeCompleto: "",
+      dataNascimento: "",
+      cpf: "",
+      email: "",
+      telefone: "",
+      cep: "",
+      estado: "",
+      cidade: "",
+      rua: "",
+      numero: "",
+      bairro: "",
+      complemento: "",
+      tipoEstabelecimento: "todos",
+      unidadeSelecionada: "",
+      unidadeNome: "",
+    };
+  });
+
+  // Persist step and form data to sessionStorage
+  useEffect(() => {
+    sessionStorage.setItem("form_step", String(step));
+  }, [step]);
+
+  useEffect(() => {
+    sessionStorage.setItem("form_data", JSON.stringify(formData));
+  }, [formData]);
 
   const navigate = useNavigate();
   const [submitting, setSubmitting] = useState(false);
@@ -439,6 +457,18 @@ const Formulario = () => {
 
                   // Pass payment data to pagamento page
                   const paymentDataParam = paymentData ? encodeURIComponent(JSON.stringify(paymentData)) : "";
+                  // Clear form session data after successful submission
+                  sessionStorage.removeItem("form_step");
+                  sessionStorage.removeItem("form_data");
+
+                  // Save payment page data to sessionStorage
+                  sessionStorage.setItem("payment_data", JSON.stringify({
+                    nome: formData.nomeCompleto,
+                    valor: valorDisplay,
+                    orderId: data.id,
+                    paymentData: paymentData || null,
+                  }));
+
                   navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${data.id}&paymentData=${paymentDataParam}`);
               } catch (err) {
                   console.error(err);
