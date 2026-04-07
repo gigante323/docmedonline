@@ -37,6 +37,7 @@ const AdminOrdersTab = () => {
   const [receiptDialog, setReceiptDialog] = useState(false);
   const [approving, setApproving] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [deletingAll, setDeletingAll] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
   const { toast } = useToast();
 
