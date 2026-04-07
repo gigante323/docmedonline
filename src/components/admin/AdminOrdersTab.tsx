@@ -8,7 +8,12 @@ import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import {
-  CheckCircle, XCircle, Eye, Download, Loader2, RefreshCw, Search,
+  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
+  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  CheckCircle, XCircle, Eye, Download, Loader2, RefreshCw, Search, Trash2,
 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -16,6 +21,8 @@ type Order = Tables<"orders">;
 
 const statusLabels: Record<string, { label: string; color: string }> = {
   pending: { label: "Pendente", color: "bg-yellow-100 text-yellow-800" },
+  awaiting_payment: { label: "Aguardando Pagamento", color: "bg-yellow-100 text-yellow-800" },
+  paid: { label: "Pago", color: "bg-emerald-100 text-emerald-800" },
   receipt_uploaded: { label: "Comprovante Enviado", color: "bg-blue-100 text-blue-800" },
   completed: { label: "Aprovado", color: "bg-green-100 text-green-800" },
   rejected: { label: "Rejeitado", color: "bg-red-100 text-red-800" },
@@ -28,6 +35,8 @@ const AdminOrdersTab = () => {
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [receiptDialog, setReceiptDialog] = useState(false);
   const [approving, setApproving] = useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState("all");
   const { toast } = useToast();
 
   const fetchOrders = async () => {
@@ -65,7 +74,6 @@ const AdminOrdersTab = () => {
         body: { orderId: order.id },
       });
       if (error) throw error;
-
       toast({ title: "Pedido aprovado!", description: "Atestado gerado com sucesso." });
       fetchOrders();
     } catch {
@@ -81,15 +89,44 @@ const AdminOrdersTab = () => {
     fetchOrders();
   };
 
-  const filtered = orders.filter((o) => {
-    const q = search.toLowerCase();
-    return (
-      o.nome_completo.toLowerCase().includes(q) ||
-      o.cpf.includes(q) ||
-      o.email.toLowerCase().includes(q) ||
-      o.id.includes(q)
-    );
-  });
+  const handleDelete = async () => {
+    if (!deleteTarget) return;
+    const { error } = await supabase.from("orders").delete().eq("id", deleteTarget);
+    if (error) {
+      toast({ title: "Erro ao apagar pedido", variant: "destructive" });
+    } else {
+      toast({ title: "Pedido apagado com sucesso" });
+      fetchOrders();
+    }
+    setDeleteTarget(null);
+  };
+
+  const getFilteredByTab = (list: Order[]) => {
+    switch (activeTab) {
+      case "pending":
+        return list.filter((o) => ["pending", "awaiting_payment", "receipt_uploaded"].includes(o.status));
+      case "paid":
+        return list.filter((o) => o.status === "paid");
+      case "completed":
+        return list.filter((o) => o.status === "completed");
+      case "rejected":
+        return list.filter((o) => o.status === "rejected");
+      default:
+        return list;
+    }
+  };
+
+  const filtered = getFilteredByTab(
+    orders.filter((o) => {
+      const q = search.toLowerCase();
+      return (
+        o.nome_completo.toLowerCase().includes(q) ||
+        o.cpf.includes(q) ||
+        o.email.toLowerCase().includes(q) ||
+        o.id.includes(q)
+      );
+    })
+  );
 
   const formatDate = (d: string) => {
     try {
@@ -98,6 +135,11 @@ const AdminOrdersTab = () => {
       });
     } catch { return d; }
   };
+
+  const pendingCount = orders.filter((o) => ["pending", "awaiting_payment", "receipt_uploaded"].includes(o.status)).length;
+  const paidCount = orders.filter((o) => o.status === "paid").length;
+  const completedCount = orders.filter((o) => o.status === "completed").length;
+  const rejectedCount = orders.filter((o) => o.status === "rejected").length;
 
   return (
     <div>
@@ -122,12 +164,13 @@ const AdminOrdersTab = () => {
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6">
+      <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
         {[
           { label: "Total", count: orders.length, cls: "bg-muted" },
-          { label: "Pendentes", count: orders.filter((o) => o.status === "pending" || o.status === "receipt_uploaded").length, cls: "bg-yellow-50 text-yellow-800" },
-          { label: "Aprovados", count: orders.filter((o) => o.status === "completed").length, cls: "bg-green-50 text-green-800" },
-          { label: "Rejeitados", count: orders.filter((o) => o.status === "rejected").length, cls: "bg-red-50 text-red-800" },
+          { label: "Pendentes", count: pendingCount, cls: "bg-yellow-50 text-yellow-800" },
+          { label: "Pagos", count: paidCount, cls: "bg-emerald-50 text-emerald-800" },
+          { label: "Aprovados", count: completedCount, cls: "bg-green-50 text-green-800" },
+          { label: "Rejeitados", count: rejectedCount, cls: "bg-red-50 text-red-800" },
         ].map((s) => (
           <div key={s.label} className={`rounded-xl p-4 text-center ${s.cls}`}>
             <p className="text-2xl font-bold">{s.count}</p>
@@ -135,6 +178,17 @@ const AdminOrdersTab = () => {
           </div>
         ))}
       </div>
+
+      {/* Tabs */}
+      <Tabs value={activeTab} onValueChange={setActiveTab} className="mb-4">
+        <TabsList>
+          <TabsTrigger value="all">Todos ({orders.length})</TabsTrigger>
+          <TabsTrigger value="pending">Pendentes ({pendingCount})</TabsTrigger>
+          <TabsTrigger value="paid">Pagos ({paidCount})</TabsTrigger>
+          <TabsTrigger value="completed">Aprovados ({completedCount})</TabsTrigger>
+          <TabsTrigger value="rejected">Rejeitados ({rejectedCount})</TabsTrigger>
+        </TabsList>
+      </Tabs>
 
       {/* Table */}
       {loading ? (
@@ -226,6 +280,13 @@ const AdminOrdersTab = () => {
                               <Download className="w-4 h-4" />
                             </a>
                           )}
+                          <button
+                            onClick={() => setDeleteTarget(order.id)}
+                            className="p-1.5 rounded-md bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
+                            title="Apagar pedido"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -259,6 +320,24 @@ const AdminOrdersTab = () => {
           )}
         </DialogContent>
       </Dialog>
+
+      {/* Delete Confirmation */}
+      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Apagar pedido?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Esta ação não pode ser desfeita. O pedido será removido permanentemente.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
+              Apagar
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 };
