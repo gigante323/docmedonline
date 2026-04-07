@@ -174,7 +174,35 @@ const AdminOrdersTab = () => {
         >
           <RefreshCw className="w-4 h-4 text-muted-foreground" />
         </button>
-      </div>
+        <AlertDialog>
+          <AlertDialogTrigger asChild>
+            <button
+              className="px-3 py-2 rounded-lg border border-destructive text-destructive hover:bg-destructive/10 transition-colors text-sm flex items-center gap-1"
+              disabled={filtered.length === 0}
+            >
+              <Trash2 className="w-4 h-4" />
+              Apagar Todos
+            </button>
+          </AlertDialogTrigger>
+          <AlertDialogContent>
+            <AlertDialogHeader>
+              <AlertDialogTitle>Apagar todos os pedidos visíveis?</AlertDialogTitle>
+              <AlertDialogDescription>
+                Esta ação irá apagar {filtered.length} pedido(s) da aba atual. Essa ação não pode ser desfeita.
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter>
+              <AlertDialogCancel>Cancelar</AlertDialogCancel>
+              <AlertDialogAction
+                onClick={handleDeleteAll}
+                disabled={deletingAll}
+                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              >
+                {deletingAll ? "Apagando..." : "Apagar Todos"}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
 
       {/* Stats */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3 mb-6">
