@@ -103,6 +103,17 @@ const AdminOrdersTab = () => {
     setDeleteTarget(null);
   };
 
+  const handleDeleteAll = async () => {
+    setDeletingAll(true);
+    const ids = filtered.map((o) => o.id);
+    for (const id of ids) {
+      await supabase.from("orders").delete().eq("id", id);
+    }
+    toast({ title: `${ids.length} pedido(s) apagado(s)` });
+    fetchOrders();
+    setDeletingAll(false);
+  };
+
   const getFilteredByTab = (list: Order[]) => {
     switch (activeTab) {
       case "pending":
