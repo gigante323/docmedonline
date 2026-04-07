@@ -49,6 +49,7 @@ const AdminDocumentsTab = () => {
   const openEdit = (order: Order) => {
     setEditOrder(order);
     setFormData({
+      created_at: order.created_at ? new Date(order.created_at).toISOString().slice(0, 16) : "",
       nome_completo: order.nome_completo,
       cpf: order.cpf,
       data_nascimento: order.data_nascimento,
