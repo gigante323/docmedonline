@@ -1,16 +1,18 @@
-import { useState, useMemo, useRef, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback } from "react";
 import { useSearchParams } from "react-router-dom";
 import { Copy, QrCode, Smartphone, HelpCircle, Download, CheckCircle, Loader2 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import pixLogo from "@/assets/pix.svg";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { generatePixPayload } from "@/lib/pix-payload";
+
+const PIX_KEY = "f25af15f-8f11-445a-b77a-8c9708eb62c5";
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
   const { toast } = useToast();
 
-  // Restore from sessionStorage if URL params are missing (page refresh)
   const savedPayment = useMemo(() => {
     try {
       const saved = sessionStorage.getItem("payment_data");
@@ -21,23 +23,49 @@ const Pagamento = () => {
   const nome = searchParams.get("nome") || savedPayment?.nome || "Cliente";
   const valor = searchParams.get("valor") || savedPayment?.valor || "29,90";
   const orderId = searchParams.get("orderId") || savedPayment?.orderId || "";
-  const paymentDataParam = searchParams.get("paymentData") || "";
   const [copied, setCopied] = useState(false);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [polling, setPolling] = useState(true);
+  const [merchantName, setMerchantName] = useState("DOCMED ONLINE");
+  const [merchantCity, setMerchantCity] = useState("SAO PAULO");
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const [pixKeyFromDb, setPixKeyFromDb] = useState(PIX_KEY);
 
-  // Parse FreePay payment data — from URL or sessionStorage
-  const paymentData = useMemo(() => {
-    try {
-      if (paymentDataParam) return JSON.parse(decodeURIComponent(paymentDataParam));
-    } catch { /* ignore */ }
-    return savedPayment?.paymentData || null;
-  }, [paymentDataParam, savedPayment]);
+  // Load PIX settings from database
+  useEffect(() => {
+    const loadSettings = async () => {
+      const { data } = await supabase
+        .from("app_settings")
+        .select("key, value")
+        .in("key", ["pix_key", "merchant_name", "merchant_city"]);
 
-  // Extract PIX QR code from FreePay response: data.pix.qr_code contains the EMV payload
-  const pixQrCode = paymentData?.data?.pix?.qr_code || paymentData?.pix?.qr_code || "";
-  const pixCopyPaste = pixQrCode;
+      if (data) {
+        data.forEach((row) => {
+          if (row.key === "pix_key" && row.value) setPixKeyFromDb(row.value);
+          if (row.key === "merchant_name" && row.value) setMerchantName(row.value);
+          if (row.key === "merchant_city" && row.value) setMerchantCity(row.value);
+        });
+      }
+      setSettingsLoaded(true);
+    };
+    loadSettings();
+  }, []);
+
+  // Generate static PIX payload
+  const valorNum = useMemo(() => {
+    return parseFloat(valor.replace(/\./g, "").replace(",", "."));
+  }, [valor]);
+
+  const pixPayload = useMemo(() => {
+    if (!settingsLoaded) return "";
+    return generatePixPayload({
+      pixKey: pixKeyFromDb,
+      merchantName,
+      merchantCity,
+      amount: valorNum,
+    });
+  }, [pixKeyFromDb, merchantName, merchantCity, valorNum, settingsLoaded]);
 
   const vencimento = useMemo(() => {
     const now = new Date();
@@ -49,11 +77,9 @@ const Pagamento = () => {
     return `${dia}/${mes} às ${hora}h${min}`;
   }, []);
 
-  // Poll order status for automatic payment confirmation
+  // Poll order status
   const checkOrderStatus = useCallback(async () => {
-    if (!orderId) return;
-    // Keep polling until we have the pdf_url
-    if (pdfUrl) return;
+    if (!orderId || pdfUrl) return;
     
     const { data } = await supabase
       .from("orders")
@@ -80,7 +106,7 @@ const Pagamento = () => {
     return () => clearInterval(interval);
   }, [polling, orderId, checkOrderStatus]);
 
-  // Also listen via realtime
+  // Realtime listener
   useEffect(() => {
     if (!orderId) return;
     const channel = supabase
@@ -108,7 +134,7 @@ const Pagamento = () => {
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(pixCopyPaste);
+      await navigator.clipboard.writeText(pixPayload);
       setCopied(true);
       toast({ title: "Pix Copia e Cola copiado!", description: "Cole no app do seu banco." });
       setTimeout(() => setCopied(false), 3000);
@@ -119,7 +145,6 @@ const Pagamento = () => {
 
   return (
     <div className="min-h-screen bg-background">
-      {/* Top banner */}
       <div className="bg-primary py-4 text-center">
         <p className="text-primary-foreground font-bold text-sm md:text-base tracking-wide">
           ATESTADO MÉDICO GERADO COM SUCESSO!
@@ -127,11 +152,8 @@ const Pagamento = () => {
       </div>
 
       <div className="max-w-2xl mx-auto px-4 py-8">
-        {/* Header */}
         <div className="text-center mb-6">
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground">
-            Código Pix gerado!
-          </h1>
+          <h1 className="text-2xl md:text-3xl font-bold text-foreground">Código Pix gerado!</h1>
           <div className="flex items-center justify-center gap-2 mt-3">
             <span className="text-muted-foreground text-sm font-medium">Pagamento Seguro via</span>
             <img src={pixLogo} alt="Pix" className="inline-block h-7" />
@@ -142,7 +164,6 @@ const Pagamento = () => {
           Pronto, <strong className="text-foreground">{nome}</strong>! Seu Atestado Médico já está pronto! Efetue o pagamento com os dados abaixo:
         </p>
 
-        {/* Valor / Vencimento */}
         <div className="border border-border rounded-xl overflow-hidden mb-6">
           <div className="grid grid-cols-2 divide-x divide-border">
             <div className="text-center py-5">
@@ -155,18 +176,16 @@ const Pagamento = () => {
             </div>
           </div>
 
-          {/* Pague com Pix */}
           <div className="border-t border-border p-6 text-center">
             <h2 className="text-xl font-bold text-foreground mb-2">Pague com Pix</h2>
             <p className="text-muted-foreground text-sm mb-6">
               Use o app de seu banco ou carteira digital para escanear o código QR abaixo:
             </p>
 
-            {/* QR Code */}
             <div className="flex justify-center mb-6">
               <div className="bg-white p-4 rounded-xl inline-block">
-                {pixQrCode ? (
-                  <QRCodeSVG value={pixQrCode} size={224} level="M" includeMargin={false} />
+                {pixPayload ? (
+                  <QRCodeSVG value={pixPayload} size={224} level="M" includeMargin={false} />
                 ) : (
                   <div className="w-56 h-56 flex items-center justify-center">
                     <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -175,19 +194,18 @@ const Pagamento = () => {
               </div>
             </div>
 
-            {/* Pix Copia e Cola */}
-            {pixCopyPaste && (
+            {pixPayload && (
               <div className="mb-4">
                 <p className="text-muted-foreground text-xs mb-2">Pix Copia e Cola:</p>
                 <div className="bg-muted rounded-lg p-3 text-xs text-foreground break-all font-mono max-h-20 overflow-y-auto">
-                  {pixCopyPaste}
+                  {pixPayload}
                 </div>
               </div>
             )}
 
             <button
               onClick={handleCopy}
-              disabled={!pixCopyPaste}
+              disabled={!pixPayload}
               className="w-full py-3.5 rounded-lg bg-primary text-primary-foreground font-bold text-sm tracking-wide hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Copy className="w-4 h-4" />
@@ -203,14 +221,11 @@ const Pagamento = () => {
           </div>
         </div>
 
-        {/* Download Section */}
         {paymentConfirmed && pdfUrl && (
           <div className="border-2 border-green-500 bg-green-50 dark:bg-green-950/20 rounded-xl p-6 mb-6 text-center">
             <CheckCircle className="w-12 h-12 text-green-600 mx-auto mb-4" />
             <h3 className="text-xl font-bold text-foreground mb-2">Pagamento Confirmado!</h3>
-            <p className="text-muted-foreground text-sm mb-6">
-              Seu atestado médico está pronto. Clique abaixo para baixar:
-            </p>
+            <p className="text-muted-foreground text-sm mb-6">Seu atestado médico está pronto. Clique abaixo para baixar:</p>
             <a
               href={pdfUrl}
               target="_blank"
@@ -227,14 +242,11 @@ const Pagamento = () => {
           <div className="border-2 border-green-500 bg-green-50 dark:bg-green-950/20 rounded-xl p-6 mb-6 text-center">
             <CheckCircle className="w-12 h-12 text-green-600 mx-auto mb-4" />
             <h3 className="text-xl font-bold text-foreground mb-2">Pagamento Confirmado!</h3>
-            <p className="text-muted-foreground text-sm mb-4">
-              Seu atestado está sendo gerado. Aguarde alguns instantes...
-            </p>
+            <p className="text-muted-foreground text-sm mb-4">Seu atestado está sendo gerado. Aguarde alguns instantes...</p>
             <Loader2 className="w-6 h-6 animate-spin text-green-600 mx-auto" />
           </div>
         )}
 
-        {/* Como pagar com Pix */}
         <div className="border border-border rounded-xl p-6 mb-6">
           <h3 className="text-lg font-bold text-foreground mb-5">Como pagar com Pix</h3>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -242,30 +254,23 @@ const Pagamento = () => {
               <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
                 <Copy className="w-5 h-5 text-muted-foreground" />
               </div>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Copie o código Pix acima e cole no app do seu banco ou carteira digital.
-              </p>
+              <p className="text-muted-foreground text-sm leading-relaxed">Copie o código Pix acima e cole no app do seu banco ou carteira digital.</p>
             </div>
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
                 <QrCode className="w-5 h-5 text-muted-foreground" />
               </div>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                Utilize o app de seu banco ou carteira digital para escanear o código QR gerado.
-              </p>
+              <p className="text-muted-foreground text-sm leading-relaxed">Utilize o app de seu banco ou carteira digital para escanear o código QR gerado.</p>
             </div>
             <div className="flex items-start gap-3">
               <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
                 <Smartphone className="w-5 h-5 text-muted-foreground" />
               </div>
-              <p className="text-muted-foreground text-sm leading-relaxed">
-                O pagamento é confirmado automaticamente em segundos.
-              </p>
+              <p className="text-muted-foreground text-sm leading-relaxed">O pagamento é confirmado automaticamente em segundos.</p>
             </div>
           </div>
         </div>
 
-        {/* Importante saber */}
         <div className="border border-border rounded-xl p-6">
           <h3 className="text-lg font-bold text-foreground mb-3">Importante saber</h3>
           <div className="flex items-start gap-3">
@@ -287,7 +292,6 @@ const Pagamento = () => {
         </div>
       </div>
 
-      {/* WhatsApp Floating Button */}
       <a
         href="https://api.whatsapp.com/send/?phone=5599984899640&text=Ol%C3%A1%2C%20preciso%20de%20suporte&type=phone_number&app_absent=0"
         target="_blank"
