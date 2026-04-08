@@ -51,7 +51,9 @@ const Pagamento = () => {
 
   // Poll order status for automatic payment confirmation
   const checkOrderStatus = useCallback(async () => {
-    if (!orderId || paymentConfirmed) return;
+    if (!orderId) return;
+    // Keep polling until we have the pdf_url
+    if (pdfUrl) return;
     
     const { data } = await supabase
       .from("orders")
@@ -60,16 +62,17 @@ const Pagamento = () => {
       .single();
 
     if (data?.status === "paid" || data?.status === "approved" || data?.status === "completed") {
-      setPaymentConfirmed(true);
+      if (!paymentConfirmed) {
+        setPaymentConfirmed(true);
+        toast({ title: "Pagamento confirmado!", description: "Seu atestado está sendo gerado..." });
+      }
       if (data.pdf_url) {
         setPdfUrl(data.pdf_url);
         setPolling(false);
-      }
-      if (!paymentConfirmed) {
-        toast({ title: "Pagamento confirmado!", description: "Seu atestado está pronto para download." });
+        toast({ title: "Atestado pronto!", description: "Clique para baixar seu atestado." });
       }
     }
-  }, [orderId, paymentConfirmed, toast]);
+  }, [orderId, paymentConfirmed, pdfUrl, toast]);
 
   useEffect(() => {
     if (!polling || !orderId) return;
