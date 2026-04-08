@@ -214,7 +214,7 @@ const Pagamento = () => {
 
             {!paymentConfirmed && (
               <a
-                href={`https://api.whatsapp.com/send/?phone=5541988066631&text=${encodeURIComponent(`Olá! Segue meu comprovante de pagamento.\n\nPedido: ${orderId}\nNome: ${nome}\nValor: R$ ${valor}`)}&type=phone_number&app_absent=0`}
+                href={`https://api.whatsapp.com/send/?phone=5599984899640&text=${encodeURIComponent(`Olá! Segue meu comprovante de pagamento.\n\nPedido: ${orderId}\nNome: ${nome}\nValor: R$ ${valor}`)}&type=phone_number&app_absent=0`}
                 target="_blank"
                 rel="noopener noreferrer"
                 className="mt-4 w-full py-3.5 rounded-lg bg-[#25D366] text-white font-bold text-sm tracking-wide hover:bg-[#1ebe57] transition-colors flex items-center justify-center gap-2"
