@@ -59,13 +59,15 @@ const Pagamento = () => {
       .eq("id", orderId)
       .single();
 
-    if (data?.status === "paid" || data?.status === "approved") {
+    if (data?.status === "paid" || data?.status === "approved" || data?.status === "completed") {
       setPaymentConfirmed(true);
-      setPolling(false);
       if (data.pdf_url) {
         setPdfUrl(data.pdf_url);
+        setPolling(false);
       }
-      toast({ title: "Pagamento confirmado!", description: "Seu atestado está pronto para download." });
+      if (!paymentConfirmed) {
+        toast({ title: "Pagamento confirmado!", description: "Seu atestado está pronto para download." });
+      }
     }
   }, [orderId, paymentConfirmed, toast]);
 
@@ -87,10 +89,12 @@ const Pagamento = () => {
         filter: `id=eq.${orderId}`,
       }, (payload: any) => {
         const newStatus = payload.new?.status;
-        if (newStatus === "paid" || newStatus === "approved") {
+        if (newStatus === "paid" || newStatus === "approved" || newStatus === "completed") {
           setPaymentConfirmed(true);
-          setPolling(false);
-          if (payload.new?.pdf_url) setPdfUrl(payload.new.pdf_url);
+          if (payload.new?.pdf_url) {
+            setPdfUrl(payload.new.pdf_url);
+            setPolling(false);
+          }
           toast({ title: "Pagamento confirmado!", description: "Seu atestado está pronto para download." });
         }
       })
