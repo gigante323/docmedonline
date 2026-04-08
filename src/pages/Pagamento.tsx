@@ -76,7 +76,7 @@ const Pagamento = () => {
 
   useEffect(() => {
     if (!polling || !orderId) return;
-    const interval = setInterval(checkOrderStatus, 5000);
+    const interval = setInterval(checkOrderStatus, 3000);
     return () => clearInterval(interval);
   }, [polling, orderId, checkOrderStatus]);
 
