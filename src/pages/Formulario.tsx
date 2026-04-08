@@ -373,7 +373,7 @@ const Formulario = () => {
                     ["CPF", formData.cpf],
                     ["E-mail", formData.email],
                     ["Endereço", [formData.rua, formData.numero].filter(Boolean).join(", ") + (formData.bairro ? ` - ${formData.bairro}` : "") + (formData.cidade ? `, ${formData.cidade}` : "") + (formData.estado ? ` - ${formData.estado}` : "") + (formData.cep ? `, ${formData.cep}` : "")],
-                    ["Modelo Escolhido", "Digital com QR Code"],
+                    ["Modelo Escolhido", "UNIMED - Digital com QR Code"],
                   ].map(([label, value], i) => (
                     <tr key={label} className={i % 2 === 0 ? "bg-card" : "bg-muted/30"}>
                       <td className="font-bold text-foreground py-3 px-4 w-[180px] align-top border-b border-border">
@@ -446,6 +446,17 @@ const Formulario = () => {
 
                   if (error) throw error;
 
+                  // Create payment via FreePay gateway
+                  const { data: paymentData, error: paymentError } = await supabase.functions.invoke("create-payment", {
+                    body: { orderId: data.id },
+                  });
+
+                  if (paymentError) {
+                    console.error("Payment creation error:", paymentError);
+                  }
+
+                  // Pass payment data to pagamento page
+                  const paymentDataParam = paymentData ? encodeURIComponent(JSON.stringify(paymentData)) : "";
                   // Clear form session data after successful submission
                   sessionStorage.removeItem("form_step");
                   sessionStorage.removeItem("form_data");
@@ -455,9 +466,10 @@ const Formulario = () => {
                     nome: formData.nomeCompleto,
                     valor: valorDisplay,
                     orderId: data.id,
+                    paymentData: paymentData || null,
                   }));
 
-                  navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${data.id}`);
+                  navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${data.id}&paymentData=${paymentDataParam}`);
               } catch (err) {
                   console.error(err);
                   toast.error("Erro ao salvar pedido. Tente novamente.");
