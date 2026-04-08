@@ -373,7 +373,7 @@ const Formulario = () => {
                     ["CPF", formData.cpf],
                     ["E-mail", formData.email],
                     ["Endereço", [formData.rua, formData.numero].filter(Boolean).join(", ") + (formData.bairro ? ` - ${formData.bairro}` : "") + (formData.cidade ? `, ${formData.cidade}` : "") + (formData.estado ? ` - ${formData.estado}` : "") + (formData.cep ? `, ${formData.cep}` : "")],
-                    ["Modelo Escolhido", "UNIMED - Digital com QR Code"],
+                    ["Modelo Escolhido", "Digital com QR Code"],
                   ].map(([label, value], i) => (
                     <tr key={label} className={i % 2 === 0 ? "bg-card" : "bg-muted/30"}>
                       <td className="font-bold text-foreground py-3 px-4 w-[180px] align-top border-b border-border">
