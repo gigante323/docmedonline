@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
-  CheckCircle, XCircle, Eye, Download, Loader2, RefreshCw, Search, Trash2,
+  CheckCircle, XCircle, Eye, Download, Loader2, RefreshCw, Search, Trash2, MessageCircle,
 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
