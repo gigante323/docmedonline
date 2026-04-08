@@ -77,13 +77,22 @@ const AdminDocumentsTab = () => {
     setSaving(true);
     try {
       await (supabase.from("orders").update(formData as any) as any).eq("id", editOrder.id);
-      toast({ title: "Dados atualizados!" });
+      toast({ title: "Dados atualizados! Regenerando PDF..." });
       setEditDialog(false);
+      
+      // Auto-regenerate PDF after saving
+      setRegenerating(editOrder.id);
+      const { error } = await supabase.functions.invoke("generate-certificate", {
+        body: { orderId: editOrder.id },
+      });
+      if (error) throw error;
+      toast({ title: "PDF regenerado com sucesso!" });
       fetchOrders();
     } catch {
-      toast({ title: "Erro ao salvar", variant: "destructive" });
+      toast({ title: "Erro ao salvar ou regenerar PDF", variant: "destructive" });
     } finally {
       setSaving(false);
+      setRegenerating(null);
     }
   };
 
