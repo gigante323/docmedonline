@@ -92,19 +92,19 @@ const Pagamento = () => {
         filter: `id=eq.${orderId}`,
       }, (payload: any) => {
         const newStatus = payload.new?.status;
+        const newPdfUrl = payload.new?.pdf_url;
         if (newStatus === "paid" || newStatus === "approved" || newStatus === "completed") {
           setPaymentConfirmed(true);
-          if (payload.new?.pdf_url) {
-            setPdfUrl(payload.new.pdf_url);
+          if (newPdfUrl) {
+            setPdfUrl(newPdfUrl);
             setPolling(false);
           }
-          toast({ title: "Pagamento confirmado!", description: "Seu atestado está pronto para download." });
         }
       })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, [orderId, toast]);
+  }, [orderId]);
 
   const handleCopy = async () => {
     try {
