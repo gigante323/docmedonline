@@ -288,6 +288,19 @@ const AdminOrdersTab = () => {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
+                          {["pending", "awaiting_payment"].includes(order.status) && (
+                            <a
+                              href={`https://api.whatsapp.com/send/?phone=55${order.telefone.replace(/\D/g, "")}&text=${encodeURIComponent(
+                                `Olá ${order.nome_completo.split(" ")[0]}! Identificamos seu pedido #${order.id.slice(0, 8)} no valor de R$ ${Number(order.valor).toFixed(2).replace(".", ",")}. Você já efetuou o pagamento via Pix? Se sim, por favor nos envie o comprovante por aqui. Obrigado!`
+                              )}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="p-1.5 rounded-md bg-green-100 text-green-700 hover:bg-green-200 transition-colors"
+                              title="Cobrar via WhatsApp"
+                            >
+                              <MessageCircle className="w-4 h-4" />
+                            </a>
+                          )}
                           {order.status !== "completed" && (
                             <button
                               onClick={() => handleApprove(order)}
