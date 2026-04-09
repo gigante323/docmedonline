@@ -1,0 +1,1 @@
+ALTER TABLE public.orders ADD COLUMN unidade_endereco text;

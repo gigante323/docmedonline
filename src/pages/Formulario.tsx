@@ -76,6 +76,7 @@ const Formulario = () => {
       tipoEstabelecimento: "todos",
       unidadeSelecionada: "",
       unidadeNome: "",
+      unidadeEndereco: "",
     };
   });
 
@@ -327,6 +328,7 @@ const Formulario = () => {
             onSelect={(u) => {
               updateField("unidadeSelecionada", u.placeId);
               updateField("unidadeNome", u.name);
+              updateField("unidadeEndereco", u.address);
             }}
           />
         );
@@ -441,6 +443,7 @@ const Formulario = () => {
                     complemento: formData.complemento || null,
                     unidade_nome: formData.unidadeNome,
                     unidade_place_id: formData.unidadeSelecionada,
+                    unidade_endereco: formData.unidadeEndereco,
                     valor: parseFloat(valorNum),
                   }) as any).select().single();
 

@@ -409,8 +409,12 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
 
   // Doctor info - centered (use doctor from DB or fallback)
   const drNome = doctor ? doctor.nome : "NAIR NELMA ROCHA CAMPOS DA SILVA";
-  const drCrm = doctor ? doctor.crm : "CRM 2347 MA";
-  const drEndereco = doctor ? doctor.endereco : "Avenida Bernardo Sayao, 1172 - Tres Poderes - Imperatriz/MA, CEP: 65.903-250";
+  const drCrm = doctor ? doctor.crm : "CRM/MA 2347";
+
+  // Use hospital address selected by client, fallback to doctor address
+  const hospitalEndereco = order.unidade_endereco
+    ? `${order.unidade_nome} - ${order.unidade_endereco}`
+    : (doctor ? doctor.endereco : "");
 
   const drText = removeAccents(`Dr(a). ${drNome} | ${drCrm}`);
   const drW = helveticaBold.widthOfTextAtSize(drText, 7.5);
@@ -418,12 +422,17 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
     x: (width - drW) / 2, y: footerBaseY - 8, size: 7.5, font: helveticaBold, color: darkGray,
   });
 
-  // Address - centered
-  const addrText = removeAccents(drEndereco);
-  const addrW = helvetica.widthOfTextAtSize(addrText, 6.5);
-  page.drawText(addrText, {
-    x: (width - addrW) / 2, y: footerBaseY - 20, size: 6.5, font: helvetica, color: medGray,
-  });
+  // Hospital address - centered (may need wrapping)
+  const addrText = removeAccents(hospitalEndereco);
+  const addrLines = wrapText(addrText, helvetica, 6.5, cW);
+  let addrY = footerBaseY - 20;
+  for (const line of addrLines) {
+    const addrW = helvetica.widthOfTextAtSize(line, 6.5);
+    page.drawText(line, {
+      x: (width - addrW) / 2, y: addrY, size: 6.5, font: helvetica, color: medGray,
+    });
+    addrY -= 9;
+  }
 
   // CID disclaimer - centered
   const cidDisclaimer = removeAccents("A exibicao do CID no atestado medico foi solicitada pelo paciente (ou representante legal), conforme Art. 5o CFM 1658/02.");
