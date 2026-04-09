@@ -14,7 +14,7 @@ const AdminSettingsTab = () => {
   const fetchSettings = async () => {
     setLoading(true);
     const { data } = await supabase
-      .from("app_settings" as any)
+      .from("app_settings")
       .select("key, value")
       .in("key", ["pix_key", "merchant_name", "merchant_city"]);
 
@@ -40,7 +40,7 @@ const AdminSettingsTab = () => {
       ];
 
       for (const u of updates) {
-        await (supabase.from("app_settings" as any).update({ value: u.value, updated_at: new Date().toISOString() }) as any).eq("key", u.key);
+        await supabase.from("app_settings").update({ value: u.value, updated_at: new Date().toISOString() }).eq("key", u.key);
       }
 
       toast({ title: "Configurações salvas!", description: "A chave PIX foi atualizada com sucesso." });
