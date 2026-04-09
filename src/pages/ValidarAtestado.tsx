@@ -6,6 +6,7 @@ import { CheckCircle, Shield, FileText, MapPin, Calendar, User, AlertTriangle, L
 const ValidarAtestado = () => {
   const { id } = useParams<{ id: string }>();
   const [order, setOrder] = useState<any>(null);
+  const [doctor, setDoctor] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
@@ -15,7 +16,7 @@ const ValidarAtestado = () => {
 
       const { data, error: err } = await supabase
         .from("orders")
-        .select("nome_completo, cpf, data_nascimento, data_inicio, dias_afastamento, doenca, tipo_atestado, unidade_nome, cidade, estado, created_at, status")
+        .select("nome_completo, cpf, data_nascimento, data_inicio, dias_afastamento, doenca, tipo_atestado, unidade_nome, unidade_endereco, cidade, estado, created_at, status")
         .eq("id", id)
         .single();
 
@@ -23,6 +24,14 @@ const ValidarAtestado = () => {
         setError(true);
       } else {
         setOrder(data);
+        // Fetch doctor by patient's state
+        const { data: drData } = await supabase
+          .from("doctors")
+          .select("nome, crm")
+          .eq("estado", data.estado)
+          .limit(1)
+          .single();
+        if (drData) setDoctor(drData);
       }
       setLoading(false);
     };
