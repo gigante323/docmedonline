@@ -1,42 +1,70 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { CheckCircle, Shield, FileText, MapPin, Calendar, User, AlertTriangle, Loader2 } from "lucide-react";
+import { CheckCircle, Shield, FileText, MapPin, User, AlertTriangle, Loader2, Lock } from "lucide-react";
+import { Input } from "@/components/ui/input";
+import { Button } from "@/components/ui/button";
 
 const ValidarAtestado = () => {
   const { id } = useParams<{ id: string }>();
   const [order, setOrder] = useState<any>(null);
   const [doctor, setDoctor] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
+  const [cpfInput, setCpfInput] = useState("");
+  const [cpfError, setCpfError] = useState("");
+  const [verified, setVerified] = useState(false);
 
-  useEffect(() => {
-    const fetchOrder = async () => {
-      if (!id) { setError(true); setLoading(false); return; }
+  const formatCPFInput = (value: string) => {
+    const digits = value.replace(/\D/g, "").slice(0, 11);
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 6) return `${digits.slice(0, 3)}.${digits.slice(3)}`;
+    if (digits.length <= 9) return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6)}`;
+    return `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+  };
 
-      const { data, error: err } = await supabase
-        .from("orders")
-        .select("nome_completo, cpf, data_nascimento, data_inicio, dias_afastamento, doenca, tipo_atestado, unidade_nome, unidade_endereco, cidade, estado, created_at, status")
-        .eq("id", id)
-        .single();
+  const handleVerify = async () => {
+    const digits = cpfInput.replace(/\D/g, "");
+    if (digits.length !== 11) {
+      setCpfError("Digite um CPF válido com 11 dígitos.");
+      return;
+    }
 
-      if (err || !data) {
-        setError(true);
-      } else {
-        setOrder(data);
-        // Fetch doctor by patient's state
-        const { data: drData } = await supabase
-          .from("doctors")
-          .select("nome, crm")
-          .eq("estado", data.estado)
-          .limit(1)
-          .single();
-        if (drData) setDoctor(drData);
-      }
+    setLoading(true);
+    setCpfError("");
+
+    const { data, error: err } = await supabase
+      .from("orders")
+      .select("nome_completo, cpf, data_nascimento, data_inicio, dias_afastamento, doenca, tipo_atestado, unidade_nome, unidade_endereco, cidade, estado, created_at, status")
+      .eq("id", id!)
+      .single();
+
+    if (err || !data) {
+      setError(true);
       setLoading(false);
-    };
-    fetchOrder();
-  }, [id]);
+      return;
+    }
+
+    const orderCpfDigits = data.cpf.replace(/\D/g, "");
+    if (orderCpfDigits !== digits) {
+      setCpfError("CPF não corresponde ao atestado informado.");
+      setLoading(false);
+      return;
+    }
+
+    setOrder(data);
+
+    const { data: drData } = await supabase
+      .from("doctors")
+      .select("nome, crm")
+      .eq("estado", data.estado)
+      .limit(1)
+      .single();
+    if (drData) setDoctor(drData);
+
+    setVerified(true);
+    setLoading(false);
+  };
 
   const formatDate = (d: string) => {
     try {
@@ -49,7 +77,6 @@ const ValidarAtestado = () => {
 
   const formatCPF = (cpf: string) => {
     const digits = cpf.replace(/\D/g, "");
-    // Mask: show first 3 and last 2
     return `${digits.slice(0, 3)}.***.**${digits.slice(9, 11)}-${digits.slice(9)}`;
   };
 
@@ -64,15 +91,21 @@ const ValidarAtestado = () => {
     }
   };
 
-  if (loading) {
+  if (!id) {
     return (
-      <div className="min-h-screen bg-gradient-to-b from-primary/5 to-background flex items-center justify-center">
-        <Loader2 className="w-10 h-10 animate-spin text-primary" />
+      <div className="min-h-screen bg-gradient-to-b from-destructive/5 to-background flex items-center justify-center p-4">
+        <div className="max-w-md w-full text-center space-y-4">
+          <div className="mx-auto w-16 h-16 rounded-full bg-destructive/10 flex items-center justify-center">
+            <AlertTriangle className="w-8 h-8 text-destructive" />
+          </div>
+          <h1 className="text-2xl font-bold text-foreground">Código Inválido</h1>
+          <p className="text-muted-foreground">Nenhum código de validação foi informado.</p>
+        </div>
       </div>
     );
   }
 
-  if (error || !order) {
+  if (error) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-destructive/5 to-background flex items-center justify-center p-4">
         <div className="max-w-md w-full text-center space-y-4">
@@ -83,17 +116,65 @@ const ValidarAtestado = () => {
           <p className="text-muted-foreground">
             O código de validação informado não corresponde a nenhum atestado em nossa base de dados.
           </p>
-          <div className="bg-muted rounded-xl p-4 text-sm text-muted-foreground">
-            Caso acredite que isso seja um erro, entre em contato com a central de atendimento.
-          </div>
         </div>
       </div>
     );
   }
 
+  // CPF verification screen
+  if (!verified) {
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-primary/5 to-background">
+        <div className="bg-primary py-5">
+          <div className="max-w-2xl mx-auto px-4 flex items-center justify-center gap-3">
+            <Shield className="w-6 h-6 text-primary-foreground" />
+            <h1 className="text-primary-foreground font-bold text-lg tracking-wide">
+              Sistema de Validação de Documentos
+            </h1>
+          </div>
+        </div>
+
+        <div className="max-w-md mx-auto px-4 py-16">
+          <div className="bg-card border border-border rounded-2xl p-8 text-center space-y-6">
+            <div className="mx-auto w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center">
+              <Lock className="w-8 h-8 text-primary" />
+            </div>
+            <div>
+              <h2 className="text-xl font-bold text-foreground mb-2">Verificação de Identidade</h2>
+              <p className="text-muted-foreground text-sm">
+                Para visualizar os dados do atestado, informe o CPF do paciente vinculado a este documento.
+              </p>
+            </div>
+            <div className="space-y-3 text-left">
+              <label className="text-sm font-medium text-foreground">CPF do Paciente</label>
+              <Input
+                placeholder="000.000.000-00"
+                value={cpfInput}
+                onChange={(e) => {
+                  setCpfInput(formatCPFInput(e.target.value));
+                  setCpfError("");
+                }}
+                onKeyDown={(e) => e.key === "Enter" && handleVerify()}
+                maxLength={14}
+              />
+              {cpfError && <p className="text-sm text-destructive">{cpfError}</p>}
+            </div>
+            <Button onClick={handleVerify} disabled={loading} className="w-full">
+              {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
+              Validar Documento
+            </Button>
+          </div>
+          <p className="text-center text-muted-foreground text-xs mt-6">
+            Seus dados são protegidos e não serão armazenados.
+          </p>
+        </div>
+      </div>
+    );
+  }
+
+  // Verified — show document details
   return (
     <div className="min-h-screen bg-gradient-to-b from-primary/5 to-background">
-      {/* Header */}
       <div className="bg-primary py-5">
         <div className="max-w-2xl mx-auto px-4 flex items-center justify-center gap-3">
           <Shield className="w-6 h-6 text-primary-foreground" />
@@ -109,9 +190,7 @@ const ValidarAtestado = () => {
           <div className="mx-auto w-20 h-20 rounded-full bg-green-100 dark:bg-green-900/30 flex items-center justify-center mb-4">
             <CheckCircle className="w-12 h-12 text-green-600" />
           </div>
-          <h2 className="text-2xl font-bold text-green-700 dark:text-green-400 mb-2">
-            Documento Válido
-          </h2>
+          <h2 className="text-2xl font-bold text-green-700 dark:text-green-400 mb-2">Documento Válido</h2>
           <p className="text-green-600 dark:text-green-500 text-sm font-medium">
             Este atestado médico é autêntico e possui validade em todo território nacional
           </p>
@@ -129,7 +208,7 @@ const ValidarAtestado = () => {
             <FileText className="w-5 h-5 text-primary" />
             <h3 className="font-bold text-foreground">Informações do Documento</h3>
           </div>
-          <div className="p-6 space-y-4">
+          <div className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <InfoItem label="Tipo" value={order.tipo_atestado} />
               <InfoItem label="Emissão" value={formatDateTime(order.created_at)} />
@@ -141,13 +220,13 @@ const ValidarAtestado = () => {
           </div>
         </div>
 
-        {/* Patient Info (masked) */}
+        {/* Patient Info */}
         <div className="bg-card border border-border rounded-2xl overflow-hidden mb-6">
           <div className="bg-muted/50 px-6 py-4 border-b border-border flex items-center gap-2">
             <User className="w-5 h-5 text-primary" />
             <h3 className="font-bold text-foreground">Dados do Paciente</h3>
           </div>
-          <div className="p-6 space-y-4">
+          <div className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <InfoItem label="Paciente" value={order.nome_completo} />
               <InfoItem label="CPF" value={formatCPF(order.cpf)} />
@@ -185,7 +264,6 @@ const ValidarAtestado = () => {
           </p>
         </div>
 
-        {/* Footer */}
         <div className="mt-8 text-center">
           <p className="text-muted-foreground text-xs">
             © {new Date().getFullYear()} Medicina Online Brasil — Telemedicina
