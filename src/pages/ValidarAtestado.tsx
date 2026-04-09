@@ -164,8 +164,8 @@ const ValidarAtestado = () => {
           </div>
           <div className="p-6 space-y-4">
             <InfoItem label="Unidade" value={order.unidade_nome} />
-            <InfoItem label="Localidade" value={`${order.cidade} - ${order.estado}`} />
-            <InfoItem label="Médica Responsável" value="Dr(a). Cibele Navarro de Souza — CRM 60647/SP" />
+            <InfoItem label="Endereço" value={order.unidade_endereco || `${order.cidade} - ${order.estado}`} />
+            <InfoItem label="Médico(a) Responsável" value={doctor ? `Dr(a). ${doctor.nome} — ${doctor.crm}` : "—"} />
           </div>
         </div>
 
