@@ -86,6 +86,7 @@ export type Database = {
           status: string
           telefone: string
           tipo_atestado: string
+          unidade_endereco: string | null
           unidade_nome: string
           unidade_place_id: string
           updated_at: string
@@ -114,6 +115,7 @@ export type Database = {
           status?: string
           telefone: string
           tipo_atestado: string
+          unidade_endereco?: string | null
           unidade_nome: string
           unidade_place_id: string
           updated_at?: string
@@ -142,6 +144,7 @@ export type Database = {
           status?: string
           telefone?: string
           tipo_atestado?: string
+          unidade_endereco?: string | null
           unidade_nome?: string
           unidade_place_id?: string
           updated_at?: string
