@@ -130,8 +130,16 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   );
 
   const now = new Date(order.created_at || new Date());
-  const emissaoDate = `${String(now.getDate()).padStart(2, "0")}/${String(now.getMonth() + 1).padStart(2, "0")}/${now.getFullYear()}`;
-  const emissaoTime = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}:${String(now.getSeconds()).padStart(2, "0")}`;
+  const brFormatter = new Intl.DateTimeFormat("pt-BR", {
+    timeZone: "America/Sao_Paulo",
+    day: "2-digit", month: "2-digit", year: "numeric",
+    hour: "2-digit", minute: "2-digit", second: "2-digit",
+    hour12: false,
+  });
+  const parts = brFormatter.formatToParts(now);
+  const p = (type: string) => parts.find(p => p.type === type)?.value || "00";
+  const emissaoDate = `${p("day")}/${p("month")}/${p("year")}`;
+  const emissaoTime = `${p("hour")}:${p("minute")}:${p("second")}`;
   const emissao = `${emissaoDate} - ${emissaoTime}`;
 
   // Layout constants (matching Unimed reference exactly)
