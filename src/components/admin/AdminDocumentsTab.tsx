@@ -76,7 +76,23 @@ const AdminDocumentsTab = () => {
     if (!editOrder) return;
     setSaving(true);
     try {
-      await (supabase.from("orders").update(formData as any) as any).eq("id", editOrder.id);
+      const updatePayload: Record<string, unknown> = { ...formData, updated_at: new Date().toISOString() };
+      
+      // Convert datetime-local back to ISO for created_at
+      if (updatePayload.created_at && typeof updatePayload.created_at === 'string') {
+        const parsed = new Date(updatePayload.created_at as string);
+        if (!isNaN(parsed.getTime())) {
+          updatePayload.created_at = parsed.toISOString();
+        }
+      }
+
+      const { error: updateError } = await supabase
+        .from("orders")
+        .update(updatePayload as any)
+        .eq("id", editOrder.id);
+
+      if (updateError) throw updateError;
+
       toast({ title: "Dados atualizados! Regenerando PDF..." });
       setEditDialog(false);
       
