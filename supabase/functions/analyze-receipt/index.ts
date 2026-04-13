@@ -228,7 +228,7 @@ async function manualReview(supabase: ReturnType<typeof createClient>, orderId: 
 }
 
 async function rejectOrder(supabase: ReturnType<typeof createClient>, orderId: string, reason: string) {
-  await setOrderStatus(supabase, orderId, "rejected");
+  await supabase.from("orders").update({ status: "rejected", receipt_url: null }).eq("id", orderId);
   return jsonResponse({
     approved: false,
     rejected: true,
