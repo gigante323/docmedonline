@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { format, subDays, startOfDay, endOfDay, isToday, isYesterday } from "date-fns";
+import { useEffect, useState, useMemo } from "react";
+import { format, subDays, startOfDay, endOfDay, eachDayOfInterval, eachWeekOfInterval, startOfWeek, endOfWeek, eachMonthOfInterval, startOfMonth, endOfMonth } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
 import { DollarSign, CheckCircle, XCircle, Clock, TrendingUp, ShoppingCart, CalendarIcon } from "lucide-react";
@@ -7,10 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
+import { AreaChart, Area, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, BarChart, Bar } from "recharts";
 
 const PAID_STATUSES = ["paid", "approved", "completed"];
 
 type PeriodKey = "7d" | "30d" | "90d" | "custom";
+type ChartGranularity = "daily" | "weekly" | "monthly";
 
 type Stats = {
   totalRevenue: number;
@@ -19,15 +21,6 @@ type Stats = {
   rejectedOrders: number;
   pendingOrders: number;
   averageTicket: number;
-};
-
-const emptyStats: Stats = {
-  totalRevenue: 0,
-  totalOrders: 0,
-  approvedOrders: 0,
-  rejectedOrders: 0,
-  pendingOrders: 0,
-  averageTicket: 0,
 };
 
 function computeStats(orders: any[]): Stats {
@@ -54,6 +47,7 @@ const AdminDashboardTab = () => {
   const [period, setPeriod] = useState<PeriodKey>("7d");
   const [customFrom, setCustomFrom] = useState<Date | undefined>(undefined);
   const [customTo, setCustomTo] = useState<Date | undefined>(undefined);
+  const [chartGranularity, setChartGranularity] = useState<ChartGranularity>("daily");
 
   const fetchOrders = async () => {
     setLoading(true);
@@ -74,7 +68,6 @@ const AdminDashboardTab = () => {
     return () => { supabase.removeChannel(channel); };
   }, []);
 
-  // Filter orders by date range
   const filterByRange = (from: Date, to: Date) =>
     allOrders.filter((o) => {
       const d = new Date(o.created_at);
@@ -90,7 +83,6 @@ const AdminDashboardTab = () => {
   const todayStats = computeStats(filterByRange(todayStart, todayEnd));
   const yesterdayStats = computeStats(filterByRange(yesterdayStart, yesterdayEnd));
 
-  // Period stats
   let periodFrom: Date;
   let periodTo: Date = todayEnd;
   if (period === "7d") {
@@ -103,7 +95,65 @@ const AdminDashboardTab = () => {
     periodFrom = customFrom ? startOfDay(customFrom) : startOfDay(subDays(now, 6));
     periodTo = customTo ? endOfDay(customTo) : todayEnd;
   }
-  const periodStats = computeStats(filterByRange(periodFrom, periodTo));
+  const periodOrders = filterByRange(periodFrom, periodTo);
+  const periodStats = computeStats(periodOrders);
+
+  // Chart data
+  const chartData = useMemo(() => {
+    if (periodOrders.length === 0) return [];
+
+    const approvedOrders = periodOrders.filter((o) => PAID_STATUSES.includes(o.status));
+
+    if (chartGranularity === "daily") {
+      const days = eachDayOfInterval({ start: periodFrom, end: periodTo });
+      return days.map((day) => {
+        const dayStart = startOfDay(day);
+        const dayEnd = endOfDay(day);
+        const dayOrders = approvedOrders.filter((o) => {
+          const d = new Date(o.created_at);
+          return d >= dayStart && d <= dayEnd;
+        });
+        return {
+          label: format(day, "dd/MM", { locale: ptBR }),
+          receita: dayOrders.reduce((s, o) => s + Number(o.valor), 0),
+          pedidos: dayOrders.length,
+        };
+      });
+    }
+
+    if (chartGranularity === "weekly") {
+      const weeks = eachWeekOfInterval({ start: periodFrom, end: periodTo }, { weekStartsOn: 1 });
+      return weeks.map((weekStart) => {
+        const wStart = startOfDay(weekStart);
+        const wEnd = endOfDay(subDays(startOfDay(subDays(weekStart, -7)), 1));
+        const weekOrders = approvedOrders.filter((o) => {
+          const d = new Date(o.created_at);
+          return d >= wStart && d <= wEnd;
+        });
+        return {
+          label: `${format(wStart, "dd/MM")}`,
+          receita: weekOrders.reduce((s, o) => s + Number(o.valor), 0),
+          pedidos: weekOrders.length,
+        };
+      });
+    }
+
+    // monthly
+    const months = eachMonthOfInterval({ start: periodFrom, end: periodTo });
+    return months.map((month) => {
+      const mStart = startOfMonth(month);
+      const mEnd = endOfMonth(month);
+      const monthOrders = approvedOrders.filter((o) => {
+        const d = new Date(o.created_at);
+        return d >= mStart && d <= mEnd;
+      });
+      return {
+        label: format(month, "MMM/yy", { locale: ptBR }),
+        receita: monthOrders.reduce((s, o) => s + Number(o.valor), 0),
+        pedidos: monthOrders.length,
+      };
+    });
+  }, [periodOrders, chartGranularity, periodFrom, periodTo]);
 
   const periodLabels: Record<PeriodKey, string> = {
     "7d": "Últimos 7 dias",
@@ -120,7 +170,7 @@ const AdminDashboardTab = () => {
     );
   }
 
-  const StatsCards = ({ stats, label }: { stats: Stats; label: string }) => {
+  const StatsCards = ({ stats }: { stats: Stats }) => {
     const cards = [
       { title: "Receita", value: formatCurrency(stats.totalRevenue), icon: DollarSign, color: "text-green-600", bg: "bg-green-100 dark:bg-green-900/30" },
       { title: "Aprovados", value: stats.approvedOrders.toString(), icon: CheckCircle, color: "text-green-600", bg: "bg-green-100 dark:bg-green-900/30" },
@@ -131,27 +181,37 @@ const AdminDashboardTab = () => {
     ];
 
     return (
-      <div>
-        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{label}</h3>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
-          {cards.map((card) => (
-            <div key={card.title} className="rounded-xl border border-border bg-card p-4 flex flex-col items-center text-center shadow-sm">
-              <div className={`w-10 h-10 rounded-lg ${card.bg} flex items-center justify-center mb-2`}>
-                <card.icon className={`w-5 h-5 ${card.color}`} />
-              </div>
-              <p className="text-xs text-muted-foreground">{card.title}</p>
-              <p className="text-lg font-bold text-foreground">{card.value}</p>
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        {cards.map((card) => (
+          <div key={card.title} className="rounded-xl border border-border bg-card p-4 flex flex-col items-center text-center shadow-sm">
+            <div className={`w-10 h-10 rounded-lg ${card.bg} flex items-center justify-center mb-2`}>
+              <card.icon className={`w-5 h-5 ${card.color}`} />
             </div>
-          ))}
-        </div>
+            <p className="text-xs text-muted-foreground">{card.title}</p>
+            <p className="text-lg font-bold text-foreground">{card.value}</p>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const CustomTooltip = ({ active, payload, label }: any) => {
+    if (!active || !payload?.length) return null;
+    return (
+      <div className="bg-card border border-border rounded-lg p-3 shadow-lg">
+        <p className="text-xs font-medium text-foreground mb-1">{label}</p>
+        <p className="text-sm text-green-600 font-bold">{formatCurrency(payload[0]?.value || 0)}</p>
+        {payload[1] && (
+          <p className="text-xs text-muted-foreground">{payload[1].value} pedidos</p>
+        )}
       </div>
     );
   };
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-6">
       {/* Today & Yesterday */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
           <div className="flex items-center gap-2 mb-4">
             <div className="w-3 h-3 rounded-full bg-green-500" />
@@ -160,15 +220,15 @@ const AdminDashboardTab = () => {
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div className="text-center">
-              <p className="text-2xl font-bold text-green-600">{formatCurrency(todayStats.totalRevenue)}</p>
+              <p className="text-xl sm:text-2xl font-bold text-green-600">{formatCurrency(todayStats.totalRevenue)}</p>
               <p className="text-xs text-muted-foreground">Receita</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-foreground">{todayStats.approvedOrders}</p>
+              <p className="text-xl sm:text-2xl font-bold text-foreground">{todayStats.approvedOrders}</p>
               <p className="text-xs text-muted-foreground">Aprovados</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-foreground">{todayStats.totalOrders}</p>
+              <p className="text-xl sm:text-2xl font-bold text-foreground">{todayStats.totalOrders}</p>
               <p className="text-xs text-muted-foreground">Total</p>
             </div>
           </div>
@@ -182,24 +242,25 @@ const AdminDashboardTab = () => {
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div className="text-center">
-              <p className="text-2xl font-bold text-green-600">{formatCurrency(yesterdayStats.totalRevenue)}</p>
+              <p className="text-xl sm:text-2xl font-bold text-green-600">{formatCurrency(yesterdayStats.totalRevenue)}</p>
               <p className="text-xs text-muted-foreground">Receita</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-foreground">{yesterdayStats.approvedOrders}</p>
+              <p className="text-xl sm:text-2xl font-bold text-foreground">{yesterdayStats.approvedOrders}</p>
               <p className="text-xs text-muted-foreground">Aprovados</p>
             </div>
             <div className="text-center">
-              <p className="text-2xl font-bold text-foreground">{yesterdayStats.totalOrders}</p>
+              <p className="text-xl sm:text-2xl font-bold text-foreground">{yesterdayStats.totalOrders}</p>
               <p className="text-xs text-muted-foreground">Total</p>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Period Selector */}
-      <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-        <div className="flex flex-wrap items-center gap-2 mb-5">
+      {/* Period Selector + Stats + Chart */}
+      <div className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-5">
+        {/* Period buttons */}
+        <div className="flex flex-wrap items-center gap-2">
           {(["7d", "30d", "90d", "custom"] as PeriodKey[]).map((key) => (
             <Button
               key={key}
@@ -212,7 +273,7 @@ const AdminDashboardTab = () => {
           ))}
 
           {period === "custom" && (
-            <div className="flex items-center gap-2 ml-2">
+            <div className="flex items-center gap-2 ml-2 flex-wrap">
               <Popover>
                 <PopoverTrigger asChild>
                   <Button variant="outline" size="sm" className={cn("w-[130px] justify-start text-left font-normal", !customFrom && "text-muted-foreground")}>
@@ -240,13 +301,111 @@ const AdminDashboardTab = () => {
           )}
         </div>
 
-        <p className="text-sm font-medium text-foreground mb-4">
+        <p className="text-sm font-medium text-foreground">
           {period === "custom" && customFrom && customTo
             ? `${format(customFrom, "dd/MM/yyyy")} até ${format(customTo, "dd/MM/yyyy")}`
             : periodLabels[period]}
         </p>
 
-        <StatsCards stats={periodStats} label="" />
+        {/* Stats Cards */}
+        <StatsCards stats={periodStats} />
+
+        {/* Chart Granularity */}
+        <div className="flex items-center justify-between flex-wrap gap-2 pt-2">
+          <h3 className="text-sm font-semibold text-foreground">Gráfico de Receita</h3>
+          <div className="flex gap-1">
+            {(["daily", "weekly", "monthly"] as ChartGranularity[]).map((g) => (
+              <Button
+                key={g}
+                variant={chartGranularity === g ? "default" : "ghost"}
+                size="sm"
+                className="text-xs h-7 px-3"
+                onClick={() => setChartGranularity(g)}
+              >
+                {g === "daily" ? "Diário" : g === "weekly" ? "Semanal" : "Mensal"}
+              </Button>
+            ))}
+          </div>
+        </div>
+
+        {/* Chart */}
+        <div className="w-full h-[280px] sm:h-[320px]">
+          {chartData.length > 0 ? (
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                <defs>
+                  <linearGradient id="revenueGradient" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="hsl(142, 71%, 45%)" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="hsl(142, 71%, 45%)" stopOpacity={0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                <XAxis
+                  dataKey="label"
+                  tick={{ fontSize: 11 }}
+                  className="fill-muted-foreground"
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  tick={{ fontSize: 11 }}
+                  className="fill-muted-foreground"
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(v) => `R$${v}`}
+                  width={60}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                <Area
+                  type="monotone"
+                  dataKey="receita"
+                  stroke="hsl(142, 71%, 45%)"
+                  strokeWidth={2}
+                  fill="url(#revenueGradient)"
+                />
+              </AreaChart>
+            </ResponsiveContainer>
+          ) : (
+            <div className="flex items-center justify-center h-full">
+              <p className="text-muted-foreground text-sm">Nenhum dado para o período selecionado.</p>
+            </div>
+          )}
+        </div>
+
+        {/* Orders bar chart */}
+        <div className="pt-2">
+          <h3 className="text-sm font-semibold text-foreground mb-3">Pedidos Aprovados</h3>
+          <div className="w-full h-[200px] sm:h-[240px]">
+            {chartData.length > 0 ? (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 5, right: 10, left: 0, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" className="stroke-border" />
+                  <XAxis
+                    dataKey="label"
+                    tick={{ fontSize: 11 }}
+                    className="fill-muted-foreground"
+                    tickLine={false}
+                    axisLine={false}
+                  />
+                  <YAxis
+                    tick={{ fontSize: 11 }}
+                    className="fill-muted-foreground"
+                    tickLine={false}
+                    axisLine={false}
+                    allowDecimals={false}
+                    width={30}
+                  />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Bar dataKey="pedidos" fill="hsl(207, 68%, 33%)" radius={[4, 4, 0, 0]} />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <div className="flex items-center justify-center h-full">
+                <p className="text-muted-foreground text-sm">Nenhum dado para o período selecionado.</p>
+              </div>
+            )}
+          </div>
+        </div>
       </div>
     </div>
   );
