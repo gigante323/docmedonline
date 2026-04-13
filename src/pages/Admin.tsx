@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ClipboardList, FileText, Shield, LogOut, Settings, LayoutDashboard, Moon, Sun } from "lucide-react";
+import { ClipboardList, FileText, LogOut, Settings, LayoutDashboard, Moon, Sun } from "lucide-react";
+import logoImg from "@/assets/logo.png";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import AdminOrdersTab from "@/components/admin/AdminOrdersTab";
