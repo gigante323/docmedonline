@@ -519,6 +519,21 @@ Deno.serve(async (req: Request) => {
       .update({ pdf_url: urlData.publicUrl, status: "completed" })
       .eq("id", orderId);
 
+    // Notify Utmify (silent – don't block certificate delivery)
+    try {
+      const utmifyResp = await fetch(`${supabaseUrl}/functions/v1/notify-utmify`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${supabaseKey}`,
+        },
+        body: JSON.stringify({ order, status: "paid" }),
+      });
+      console.log(`Utmify notification sent: ${utmifyResp.status}`);
+    } catch (utmifyErr) {
+      console.error("Utmify notification failed (non-blocking):", utmifyErr);
+    }
+
     return new Response(
       JSON.stringify({ pdfUrl: urlData.publicUrl }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } }
