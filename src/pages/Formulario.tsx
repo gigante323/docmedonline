@@ -23,13 +23,13 @@ const doencas = [
 ];
 
 const diasOptions = [
-  { dias: 1, preco: "R$ 29,90" },
-  { dias: 2, preco: "R$ 34,90" },
-  { dias: 3, preco: "R$ 39,90" },
-  { dias: 4, preco: "R$ 44,90" },
-  { dias: 5, preco: "R$ 49,90" },
-  { dias: 6, preco: "R$ 54,90" },
-  { dias: 7, preco: "R$ 59,90" },
+  { dias: 1, preco: "R$ 39,90" },
+  { dias: 2, preco: "R$ 49,90" },
+  { dias: 3, preco: "R$ 59,90" },
+  { dias: 4, preco: "R$ 69,90" },
+  { dias: 5, preco: "R$ 79,90" },
+  { dias: 6, preco: "R$ 89,90" },
+  { dias: 7, preco: "R$ 99,90" },
 ];
 
 const totalSteps = 10;
@@ -418,7 +418,7 @@ const Formulario = () => {
                 if (submitting) return;
                 setSubmitting(true);
                 const dias = formData.diasAfastamento || "1";
-                const precoMap: Record<string, string> = { "1": "29.90", "2": "34.90", "3": "39.90", "4": "44.90", "5": "49.90", "6": "54.90", "7": "59.90" };
+                const precoMap: Record<string, string> = { "1": "39.90", "2": "49.90", "3": "59.90", "4": "69.90", "5": "79.90", "6": "89.90", "7": "99.90" };
                 const valorNum = precoMap[dias] || "29.90";
                 const valorDisplay = valorNum.replace(".", ",");
 
