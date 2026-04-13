@@ -1,6 +1,6 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Copy, QrCode, Smartphone, HelpCircle, Download, CheckCircle, Loader2, Upload, FileCheck, ShieldCheck } from "lucide-react";
+import { Copy, QrCode, Smartphone, HelpCircle, Download, CheckCircle, Loader2, Upload, FileCheck, ShieldCheck, XCircle, AlertTriangle } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import pixLogo from "@/assets/pix.svg";
 import { useToast } from "@/hooks/use-toast";
@@ -37,6 +37,9 @@ const Pagamento = () => {
   const [receiptUploaded, setReceiptUploaded] = useState(false);
   const [receiptFileName, setReceiptFileName] = useState("");
   const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [receiptRejected, setReceiptRejected] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [analyzingReceipt, setAnalyzingReceipt] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Load PIX settings from database
@@ -154,8 +157,7 @@ const Pagamento = () => {
     const file = e.target.files?.[0];
     if (!file || !orderId) return;
 
-    // Validate file
-    const maxSize = 10 * 1024 * 1024; // 10MB
+    const maxSize = 10 * 1024 * 1024;
     if (file.size > maxSize) {
       toast({ title: "Arquivo muito grande", description: "O tamanho máximo é 10MB.", variant: "destructive" });
       return;
@@ -168,44 +170,64 @@ const Pagamento = () => {
     }
 
     setReceiptUploading(true);
+    setReceiptRejected(false);
+    setRejectionReason("");
 
     try {
       const ext = file.name.split(".").pop() || "jpg";
       const fileName = `comprovante_${orderId}.${ext}`;
 
-      // Upload to receipts bucket
       const { error: uploadError } = await supabase.storage
         .from("receipts")
         .upload(fileName, file, { contentType: file.type, upsert: true });
 
       if (uploadError) throw uploadError;
 
-      // Get public URL
       const { data: urlData } = supabase.storage
         .from("receipts")
         .getPublicUrl(fileName);
 
-      // Save receipt URL in order
+      // Save receipt URL
       await supabase
         .from("orders")
-        .update({ receipt_url: urlData.publicUrl, status: "paid" })
+        .update({ receipt_url: urlData.publicUrl })
         .eq("id", orderId);
 
       setReceiptUploaded(true);
       setReceiptFileName(file.name);
-      setPaymentConfirmed(true);
-      setGeneratingPdf(true);
+      setAnalyzingReceipt(true);
 
-      toast({ title: "Comprovante enviado!", description: "Seu atestado está sendo gerado automaticamente..." });
+      toast({ title: "Comprovante enviado!", description: "Analisando o comprovante automaticamente..." });
 
-      // Trigger certificate generation
-      const { error: certError } = await supabase.functions.invoke("generate-certificate", {
-        body: { orderId },
+      // Call analyze-receipt edge function
+      const { data: analysisData, error: analysisError } = await supabase.functions.invoke("analyze-receipt", {
+        body: { orderId, receiptUrl: urlData.publicUrl },
       });
 
-      if (certError) {
-        console.error("Certificate generation error:", certError);
-        toast({ title: "Atestado em processamento", description: "Aguarde, seu atestado será gerado em instantes." });
+      setAnalyzingReceipt(false);
+
+      if (analysisError) {
+        console.error("Analysis error:", analysisError);
+        toast({ title: "Comprovante recebido", description: "Aguarde aprovação manual." });
+        return;
+      }
+
+      if (analysisData?.rejected) {
+        setReceiptRejected(true);
+        setRejectionReason(analysisData.reason || "Comprovante inválido.");
+        setReceiptUploaded(false);
+        toast({ title: "Comprovante rejeitado", description: analysisData.reason, variant: "destructive" });
+        // Reset file input for re-upload
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
+
+      if (analysisData?.approved) {
+        setPaymentConfirmed(true);
+        setGeneratingPdf(true);
+        toast({ title: "Pagamento confirmado!", description: "Seu atestado está sendo gerado..." });
+      } else {
+        toast({ title: "Comprovante recebido", description: analysisData?.reason || "Aguarde aprovação manual." });
       }
     } catch (err) {
       console.error("Upload error:", err);
@@ -328,6 +350,18 @@ const Pagamento = () => {
                 className="hidden"
               />
 
+              {/* Rejection message */}
+              {receiptRejected && (
+                <div className="w-full border-2 border-destructive/40 bg-destructive/5 rounded-xl p-4 mb-4 flex items-start gap-3">
+                  <XCircle className="w-8 h-8 text-destructive flex-shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold text-foreground">Comprovante Rejeitado</p>
+                    <p className="text-xs text-muted-foreground mt-1">{rejectionReason}</p>
+                    <p className="text-xs text-destructive font-medium mt-2">Por favor, realize o pagamento e envie um novo comprovante.</p>
+                  </div>
+                </div>
+              )}
+
               {!receiptUploaded ? (
                 <button
                   onClick={() => fileInputRef.current?.click()}
@@ -351,6 +385,15 @@ const Pagamento = () => {
                     </div>
                   )}
                 </button>
+              ) : analyzingReceipt ? (
+                <div className="w-full border-2 border-primary/40 bg-primary/5 rounded-xl p-4 flex items-center gap-3">
+                  <Loader2 className="w-8 h-8 text-primary animate-spin flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-foreground">Analisando comprovante...</p>
+                    <p className="text-xs text-muted-foreground">Verificando os dados do pagamento automaticamente</p>
+                  </div>
+                  <AlertTriangle className="w-5 h-5 text-primary flex-shrink-0 animate-pulse" />
+                </div>
               ) : (
                 <div className="w-full border-2 border-green-500/40 bg-green-50 dark:bg-green-950/20 rounded-xl p-4 flex items-center gap-3">
                   <FileCheck className="w-8 h-8 text-green-600 flex-shrink-0" />
