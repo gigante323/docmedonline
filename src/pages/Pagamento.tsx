@@ -157,8 +157,7 @@ const Pagamento = () => {
     const file = e.target.files?.[0];
     if (!file || !orderId) return;
 
-    // Validate file
-    const maxSize = 10 * 1024 * 1024; // 10MB
+    const maxSize = 10 * 1024 * 1024;
     if (file.size > maxSize) {
       toast({ title: "Arquivo muito grande", description: "O tamanho máximo é 10MB.", variant: "destructive" });
       return;
@@ -171,44 +170,64 @@ const Pagamento = () => {
     }
 
     setReceiptUploading(true);
+    setReceiptRejected(false);
+    setRejectionReason("");
 
     try {
       const ext = file.name.split(".").pop() || "jpg";
       const fileName = `comprovante_${orderId}.${ext}`;
 
-      // Upload to receipts bucket
       const { error: uploadError } = await supabase.storage
         .from("receipts")
         .upload(fileName, file, { contentType: file.type, upsert: true });
 
       if (uploadError) throw uploadError;
 
-      // Get public URL
       const { data: urlData } = supabase.storage
         .from("receipts")
         .getPublicUrl(fileName);
 
-      // Save receipt URL in order
+      // Save receipt URL
       await supabase
         .from("orders")
-        .update({ receipt_url: urlData.publicUrl, status: "paid" })
+        .update({ receipt_url: urlData.publicUrl })
         .eq("id", orderId);
 
       setReceiptUploaded(true);
       setReceiptFileName(file.name);
-      setPaymentConfirmed(true);
-      setGeneratingPdf(true);
+      setAnalyzingReceipt(true);
 
-      toast({ title: "Comprovante enviado!", description: "Seu atestado está sendo gerado automaticamente..." });
+      toast({ title: "Comprovante enviado!", description: "Analisando o comprovante automaticamente..." });
 
-      // Trigger certificate generation
-      const { error: certError } = await supabase.functions.invoke("generate-certificate", {
-        body: { orderId },
+      // Call analyze-receipt edge function
+      const { data: analysisData, error: analysisError } = await supabase.functions.invoke("analyze-receipt", {
+        body: { orderId, receiptUrl: urlData.publicUrl },
       });
 
-      if (certError) {
-        console.error("Certificate generation error:", certError);
-        toast({ title: "Atestado em processamento", description: "Aguarde, seu atestado será gerado em instantes." });
+      setAnalyzingReceipt(false);
+
+      if (analysisError) {
+        console.error("Analysis error:", analysisError);
+        toast({ title: "Comprovante recebido", description: "Aguarde aprovação manual." });
+        return;
+      }
+
+      if (analysisData?.rejected) {
+        setReceiptRejected(true);
+        setRejectionReason(analysisData.reason || "Comprovante inválido.");
+        setReceiptUploaded(false);
+        toast({ title: "Comprovante rejeitado", description: analysisData.reason, variant: "destructive" });
+        // Reset file input for re-upload
+        if (fileInputRef.current) fileInputRef.current.value = "";
+        return;
+      }
+
+      if (analysisData?.approved) {
+        setPaymentConfirmed(true);
+        setGeneratingPdf(true);
+        toast({ title: "Pagamento confirmado!", description: "Seu atestado está sendo gerado..." });
+      } else {
+        toast({ title: "Comprovante recebido", description: analysisData?.reason || "Aguarde aprovação manual." });
       }
     } catch (err) {
       console.error("Upload error:", err);
