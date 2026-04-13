@@ -64,7 +64,7 @@ const Admin = () => {
     <div className="min-h-screen bg-background">
       <div className="bg-primary py-4 px-6 flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <Shield className="w-6 h-6 text-primary-foreground" />
+          <img src={logoImg} alt="DocMed Online" className="h-9 w-9 rounded-lg" />
           <h1 className="text-primary-foreground font-bold text-lg tracking-wide">
             Painel Administrativo
           </h1>
