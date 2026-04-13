@@ -1,8 +1,18 @@
 import { useEffect, useState } from "react";
+import { format, subDays, startOfDay, endOfDay, isToday, isYesterday } from "date-fns";
+import { ptBR } from "date-fns/locale";
 import { supabase } from "@/integrations/supabase/client";
-import { DollarSign, ShoppingCart, CheckCircle, XCircle, Clock, TrendingUp } from "lucide-react";
+import { DollarSign, CheckCircle, XCircle, Clock, TrendingUp, ShoppingCart, CalendarIcon } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Calendar } from "@/components/ui/calendar";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { cn } from "@/lib/utils";
 
-type OrderStats = {
+const PAID_STATUSES = ["paid", "approved", "completed"];
+
+type PeriodKey = "7d" | "30d" | "90d" | "custom";
+
+type Stats = {
   totalRevenue: number;
   totalOrders: number;
   approvedOrders: number;
@@ -11,76 +21,95 @@ type OrderStats = {
   averageTicket: number;
 };
 
-const PAID_STATUSES = ["paid", "approved", "completed"];
+const emptyStats: Stats = {
+  totalRevenue: 0,
+  totalOrders: 0,
+  approvedOrders: 0,
+  rejectedOrders: 0,
+  pendingOrders: 0,
+  averageTicket: 0,
+};
+
+function computeStats(orders: any[]): Stats {
+  const approved = orders.filter((o) => PAID_STATUSES.includes(o.status));
+  const rejected = orders.filter((o) => o.status === "rejected");
+  const pending = orders.filter((o) => !PAID_STATUSES.includes(o.status) && o.status !== "rejected");
+  const totalRevenue = approved.reduce((sum, o) => sum + Number(o.valor), 0);
+  return {
+    totalRevenue,
+    totalOrders: orders.length,
+    approvedOrders: approved.length,
+    rejectedOrders: rejected.length,
+    pendingOrders: pending.length,
+    averageTicket: approved.length > 0 ? totalRevenue / approved.length : 0,
+  };
+}
+
+const formatCurrency = (value: number) =>
+  value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
 const AdminDashboardTab = () => {
-  const [stats, setStats] = useState<OrderStats>({
-    totalRevenue: 0,
-    totalOrders: 0,
-    approvedOrders: 0,
-    rejectedOrders: 0,
-    pendingOrders: 0,
-    averageTicket: 0,
-  });
+  const [allOrders, setAllOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
-  const [recentOrders, setRecentOrders] = useState<any[]>([]);
+  const [period, setPeriod] = useState<PeriodKey>("7d");
+  const [customFrom, setCustomFrom] = useState<Date | undefined>(undefined);
+  const [customTo, setCustomTo] = useState<Date | undefined>(undefined);
 
-  const fetchStats = async () => {
+  const fetchOrders = async () => {
     setLoading(true);
-    const { data: orders } = await supabase
+    const { data } = await supabase
       .from("orders")
-      .select("id, status, valor, nome_completo, created_at")
+      .select("id, status, valor, created_at")
       .order("created_at", { ascending: false });
-
-    if (orders) {
-      const approved = orders.filter((o) => PAID_STATUSES.includes(o.status));
-      const rejected = orders.filter((o) => o.status === "rejected");
-      const pending = orders.filter(
-        (o) => !PAID_STATUSES.includes(o.status) && o.status !== "rejected"
-      );
-      const totalRevenue = approved.reduce((sum, o) => sum + Number(o.valor), 0);
-
-      setStats({
-        totalRevenue,
-        totalOrders: orders.length,
-        approvedOrders: approved.length,
-        rejectedOrders: rejected.length,
-        pendingOrders: pending.length,
-        averageTicket: approved.length > 0 ? totalRevenue / approved.length : 0,
-      });
-
-      setRecentOrders(orders.slice(0, 8));
-    }
+    setAllOrders(data || []);
     setLoading(false);
   };
 
   useEffect(() => {
-    fetchStats();
-
+    fetchOrders();
     const channel = supabase
       .channel("dashboard-orders")
-      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => {
-        fetchStats();
-      })
+      .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => fetchOrders())
       .subscribe();
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return () => { supabase.removeChannel(channel); };
   }, []);
 
-  const formatCurrency = (value: number) =>
-    value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+  // Filter orders by date range
+  const filterByRange = (from: Date, to: Date) =>
+    allOrders.filter((o) => {
+      const d = new Date(o.created_at);
+      return d >= from && d <= to;
+    });
 
-  const formatDate = (dateStr: string) => {
-    const d = new Date(dateStr);
-    return d.toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit" });
-  };
+  const now = new Date();
+  const todayStart = startOfDay(now);
+  const todayEnd = endOfDay(now);
+  const yesterdayStart = startOfDay(subDays(now, 1));
+  const yesterdayEnd = endOfDay(subDays(now, 1));
 
-  const statusLabel = (status: string) => {
-    if (PAID_STATUSES.includes(status)) return { text: "Aprovado", color: "text-green-600 bg-green-100 dark:bg-green-900/30" };
-    if (status === "rejected") return { text: "Rejeitado", color: "text-red-600 bg-red-100 dark:bg-red-900/30" };
-    return { text: "Pendente", color: "text-yellow-600 bg-yellow-100 dark:bg-yellow-900/30" };
+  const todayStats = computeStats(filterByRange(todayStart, todayEnd));
+  const yesterdayStats = computeStats(filterByRange(yesterdayStart, yesterdayEnd));
+
+  // Period stats
+  let periodFrom: Date;
+  let periodTo: Date = todayEnd;
+  if (period === "7d") {
+    periodFrom = startOfDay(subDays(now, 6));
+  } else if (period === "30d") {
+    periodFrom = startOfDay(subDays(now, 29));
+  } else if (period === "90d") {
+    periodFrom = startOfDay(subDays(now, 89));
+  } else {
+    periodFrom = customFrom ? startOfDay(customFrom) : startOfDay(subDays(now, 6));
+    periodTo = customTo ? endOfDay(customTo) : todayEnd;
+  }
+  const periodStats = computeStats(filterByRange(periodFrom, periodTo));
+
+  const periodLabels: Record<PeriodKey, string> = {
+    "7d": "Últimos 7 dias",
+    "30d": "Últimos 30 dias",
+    "90d": "Últimos 90 dias",
+    custom: "Personalizado",
   };
 
   if (loading) {
@@ -91,114 +120,133 @@ const AdminDashboardTab = () => {
     );
   }
 
-  const cards = [
-    {
-      title: "Receita Total",
-      value: formatCurrency(stats.totalRevenue),
-      icon: DollarSign,
-      color: "text-green-600",
-      bg: "bg-green-100 dark:bg-green-900/30",
-    },
-    {
-      title: "Pedidos Aprovados",
-      value: stats.approvedOrders.toString(),
-      icon: CheckCircle,
-      color: "text-green-600",
-      bg: "bg-green-100 dark:bg-green-900/30",
-    },
-    {
-      title: "Pedidos Pendentes",
-      value: stats.pendingOrders.toString(),
-      icon: Clock,
-      color: "text-yellow-600",
-      bg: "bg-yellow-100 dark:bg-yellow-900/30",
-    },
-    {
-      title: "Pedidos Rejeitados",
-      value: stats.rejectedOrders.toString(),
-      icon: XCircle,
-      color: "text-red-600",
-      bg: "bg-red-100 dark:bg-red-900/30",
-    },
-    {
-      title: "Total de Pedidos",
-      value: stats.totalOrders.toString(),
-      icon: ShoppingCart,
-      color: "text-blue-600",
-      bg: "bg-blue-100 dark:bg-blue-900/30",
-    },
-    {
-      title: "Ticket Médio",
-      value: formatCurrency(stats.averageTicket),
-      icon: TrendingUp,
-      color: "text-purple-600",
-      bg: "bg-purple-100 dark:bg-purple-900/30",
-    },
-  ];
+  const StatsCards = ({ stats, label }: { stats: Stats; label: string }) => {
+    const cards = [
+      { title: "Receita", value: formatCurrency(stats.totalRevenue), icon: DollarSign, color: "text-green-600", bg: "bg-green-100 dark:bg-green-900/30" },
+      { title: "Aprovados", value: stats.approvedOrders.toString(), icon: CheckCircle, color: "text-green-600", bg: "bg-green-100 dark:bg-green-900/30" },
+      { title: "Pendentes", value: stats.pendingOrders.toString(), icon: Clock, color: "text-yellow-600", bg: "bg-yellow-100 dark:bg-yellow-900/30" },
+      { title: "Rejeitados", value: stats.rejectedOrders.toString(), icon: XCircle, color: "text-red-600", bg: "bg-red-100 dark:bg-red-900/30" },
+      { title: "Total", value: stats.totalOrders.toString(), icon: ShoppingCart, color: "text-blue-600", bg: "bg-blue-100 dark:bg-blue-900/30" },
+      { title: "Ticket Médio", value: formatCurrency(stats.averageTicket), icon: TrendingUp, color: "text-purple-600", bg: "bg-purple-100 dark:bg-purple-900/30" },
+    ];
+
+    return (
+      <div>
+        <h3 className="text-sm font-semibold text-muted-foreground uppercase tracking-wider mb-3">{label}</h3>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {cards.map((card) => (
+            <div key={card.title} className="rounded-xl border border-border bg-card p-4 flex flex-col items-center text-center shadow-sm">
+              <div className={`w-10 h-10 rounded-lg ${card.bg} flex items-center justify-center mb-2`}>
+                <card.icon className={`w-5 h-5 ${card.color}`} />
+              </div>
+              <p className="text-xs text-muted-foreground">{card.title}</p>
+              <p className="text-lg font-bold text-foreground">{card.value}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+    );
+  };
 
   return (
-    <div className="space-y-6">
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-        {cards.map((card) => (
-          <div
-            key={card.title}
-            className="rounded-xl border border-border bg-card p-5 flex items-center gap-4 shadow-sm"
-          >
-            <div className={`w-12 h-12 rounded-lg ${card.bg} flex items-center justify-center flex-shrink-0`}>
-              <card.icon className={`w-6 h-6 ${card.color}`} />
+    <div className="space-y-8">
+      {/* Today & Yesterday */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="w-3 h-3 rounded-full bg-green-500" />
+            <h3 className="text-base font-bold text-foreground">Hoje</h3>
+            <span className="text-xs text-muted-foreground ml-auto">{format(now, "dd/MM/yyyy")}</span>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="text-center">
+              <p className="text-2xl font-bold text-green-600">{formatCurrency(todayStats.totalRevenue)}</p>
+              <p className="text-xs text-muted-foreground">Receita</p>
             </div>
-            <div>
-              <p className="text-sm text-muted-foreground">{card.title}</p>
-              <p className="text-2xl font-bold text-foreground">{card.value}</p>
+            <div className="text-center">
+              <p className="text-2xl font-bold text-foreground">{todayStats.approvedOrders}</p>
+              <p className="text-xs text-muted-foreground">Aprovados</p>
+            </div>
+            <div className="text-center">
+              <p className="text-2xl font-bold text-foreground">{todayStats.totalOrders}</p>
+              <p className="text-xs text-muted-foreground">Total</p>
             </div>
           </div>
-        ))}
+        </div>
+
+        <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
+          <div className="flex items-center gap-2 mb-4">
+            <div className="w-3 h-3 rounded-full bg-muted-foreground" />
+            <h3 className="text-base font-bold text-foreground">Ontem</h3>
+            <span className="text-xs text-muted-foreground ml-auto">{format(subDays(now, 1), "dd/MM/yyyy")}</span>
+          </div>
+          <div className="grid grid-cols-3 gap-3">
+            <div className="text-center">
+              <p className="text-2xl font-bold text-green-600">{formatCurrency(yesterdayStats.totalRevenue)}</p>
+              <p className="text-xs text-muted-foreground">Receita</p>
+            </div>
+            <div className="text-center">
+              <p className="text-2xl font-bold text-foreground">{yesterdayStats.approvedOrders}</p>
+              <p className="text-xs text-muted-foreground">Aprovados</p>
+            </div>
+            <div className="text-center">
+              <p className="text-2xl font-bold text-foreground">{yesterdayStats.totalOrders}</p>
+              <p className="text-xs text-muted-foreground">Total</p>
+            </div>
+          </div>
+        </div>
       </div>
 
-      {/* Recent Orders */}
+      {/* Period Selector */}
       <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
-        <h3 className="text-lg font-semibold text-foreground mb-4">Pedidos Recentes</h3>
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border">
-                <th className="text-left py-2 px-3 text-muted-foreground font-medium">Nome</th>
-                <th className="text-left py-2 px-3 text-muted-foreground font-medium">Valor</th>
-                <th className="text-left py-2 px-3 text-muted-foreground font-medium">Status</th>
-                <th className="text-left py-2 px-3 text-muted-foreground font-medium">Data</th>
-              </tr>
-            </thead>
-            <tbody>
-              {recentOrders.map((order) => {
-                const st = statusLabel(order.status);
-                return (
-                  <tr key={order.id} className="border-b border-border/50 last:border-0">
-                    <td className="py-2.5 px-3 text-foreground font-medium truncate max-w-[200px]">
-                      {order.nome_completo}
-                    </td>
-                    <td className="py-2.5 px-3 text-foreground">
-                      {formatCurrency(Number(order.valor))}
-                    </td>
-                    <td className="py-2.5 px-3">
-                      <span className={`text-xs font-medium px-2 py-1 rounded-full ${st.color}`}>
-                        {st.text}
-                      </span>
-                    </td>
-                    <td className="py-2.5 px-3 text-muted-foreground">{formatDate(order.created_at)}</td>
-                  </tr>
-                );
-              })}
-              {recentOrders.length === 0 && (
-                <tr>
-                  <td colSpan={4} className="py-6 text-center text-muted-foreground">
-                    Nenhum pedido encontrado.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+        <div className="flex flex-wrap items-center gap-2 mb-5">
+          {(["7d", "30d", "90d", "custom"] as PeriodKey[]).map((key) => (
+            <Button
+              key={key}
+              variant={period === key ? "default" : "outline"}
+              size="sm"
+              onClick={() => setPeriod(key)}
+            >
+              {periodLabels[key]}
+            </Button>
+          ))}
+
+          {period === "custom" && (
+            <div className="flex items-center gap-2 ml-2">
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className={cn("w-[130px] justify-start text-left font-normal", !customFrom && "text-muted-foreground")}>
+                    <CalendarIcon className="mr-1 h-3.5 w-3.5" />
+                    {customFrom ? format(customFrom, "dd/MM/yyyy") : "De"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar mode="single" selected={customFrom} onSelect={setCustomFrom} initialFocus className="p-3 pointer-events-auto" />
+                </PopoverContent>
+              </Popover>
+              <span className="text-muted-foreground text-xs">até</span>
+              <Popover>
+                <PopoverTrigger asChild>
+                  <Button variant="outline" size="sm" className={cn("w-[130px] justify-start text-left font-normal", !customTo && "text-muted-foreground")}>
+                    <CalendarIcon className="mr-1 h-3.5 w-3.5" />
+                    {customTo ? format(customTo, "dd/MM/yyyy") : "Até"}
+                  </Button>
+                </PopoverTrigger>
+                <PopoverContent className="w-auto p-0" align="start">
+                  <Calendar mode="single" selected={customTo} onSelect={setCustomTo} initialFocus className="p-3 pointer-events-auto" />
+                </PopoverContent>
+              </Popover>
+            </div>
+          )}
         </div>
+
+        <p className="text-sm font-medium text-foreground mb-4">
+          {period === "custom" && customFrom && customTo
+            ? `${format(customFrom, "dd/MM/yyyy")} até ${format(customTo, "dd/MM/yyyy")}`
+            : periodLabels[period]}
+        </p>
+
+        <StatsCards stats={periodStats} label="" />
       </div>
     </div>
   );
