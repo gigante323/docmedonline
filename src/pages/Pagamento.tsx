@@ -1,6 +1,6 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Copy, QrCode, Smartphone, HelpCircle, Download, CheckCircle, Loader2 } from "lucide-react";
+import { Copy, QrCode, Smartphone, HelpCircle, Download, CheckCircle, Loader2, Upload, FileCheck, ShieldCheck } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import pixLogo from "@/assets/pix.svg";
 import { useToast } from "@/hooks/use-toast";
@@ -31,6 +31,13 @@ const Pagamento = () => {
   const [merchantCity, setMerchantCity] = useState("SAO PAULO");
   const [settingsLoaded, setSettingsLoaded] = useState(false);
   const [pixKeyFromDb, setPixKeyFromDb] = useState(PIX_KEY);
+
+  // Receipt upload state
+  const [receiptUploading, setReceiptUploading] = useState(false);
+  const [receiptUploaded, setReceiptUploaded] = useState(false);
+  const [receiptFileName, setReceiptFileName] = useState("");
+  const [generatingPdf, setGeneratingPdf] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Load PIX settings from database
   useEffect(() => {
@@ -90,15 +97,13 @@ const Pagamento = () => {
     if (data?.status === "paid" || data?.status === "approved" || data?.status === "completed") {
       if (!paymentConfirmed) {
         setPaymentConfirmed(true);
-        toast({ title: "Pagamento confirmado!", description: "Seu atestado está sendo gerado..." });
       }
       if (data.pdf_url) {
         setPdfUrl(data.pdf_url);
         setPolling(false);
-        toast({ title: "Atestado pronto!", description: "Clique para baixar seu atestado." });
       }
     }
-  }, [orderId, paymentConfirmed, pdfUrl, toast]);
+  }, [orderId, paymentConfirmed, pdfUrl]);
 
   useEffect(() => {
     if (!polling || !orderId) return;
@@ -124,6 +129,7 @@ const Pagamento = () => {
           if (newPdfUrl) {
             setPdfUrl(newPdfUrl);
             setPolling(false);
+            setGeneratingPdf(false);
           }
         }
       })
@@ -140,6 +146,72 @@ const Pagamento = () => {
       setTimeout(() => setCopied(false), 3000);
     } catch {
       toast({ title: "Erro ao copiar", description: "Tente copiar manualmente.", variant: "destructive" });
+    }
+  };
+
+  // Handle receipt upload
+  const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !orderId) return;
+
+    // Validate file
+    const maxSize = 10 * 1024 * 1024; // 10MB
+    if (file.size > maxSize) {
+      toast({ title: "Arquivo muito grande", description: "O tamanho máximo é 10MB.", variant: "destructive" });
+      return;
+    }
+
+    const allowedTypes = ["image/jpeg", "image/png", "image/webp", "application/pdf"];
+    if (!allowedTypes.includes(file.type)) {
+      toast({ title: "Formato inválido", description: "Envie uma imagem (JPG, PNG) ou PDF.", variant: "destructive" });
+      return;
+    }
+
+    setReceiptUploading(true);
+
+    try {
+      const ext = file.name.split(".").pop() || "jpg";
+      const fileName = `comprovante_${orderId}.${ext}`;
+
+      // Upload to receipts bucket
+      const { error: uploadError } = await supabase.storage
+        .from("receipts")
+        .upload(fileName, file, { contentType: file.type, upsert: true });
+
+      if (uploadError) throw uploadError;
+
+      // Get public URL
+      const { data: urlData } = supabase.storage
+        .from("receipts")
+        .getPublicUrl(fileName);
+
+      // Save receipt URL in order
+      await supabase
+        .from("orders")
+        .update({ receipt_url: urlData.publicUrl, status: "paid" })
+        .eq("id", orderId);
+
+      setReceiptUploaded(true);
+      setReceiptFileName(file.name);
+      setPaymentConfirmed(true);
+      setGeneratingPdf(true);
+
+      toast({ title: "Comprovante enviado!", description: "Seu atestado está sendo gerado automaticamente..." });
+
+      // Trigger certificate generation
+      const { error: certError } = await supabase.functions.invoke("generate-certificate", {
+        body: { orderId },
+      });
+
+      if (certError) {
+        console.error("Certificate generation error:", certError);
+        toast({ title: "Atestado em processamento", description: "Aguarde, seu atestado será gerado em instantes." });
+      }
+    } catch (err) {
+      console.error("Upload error:", err);
+      toast({ title: "Erro ao enviar comprovante", description: "Tente novamente.", variant: "destructive" });
+    } finally {
+      setReceiptUploading(false);
     }
   };
 
@@ -211,23 +283,121 @@ const Pagamento = () => {
               <Copy className="w-4 h-4" />
               {copied ? "✓ COPIADO!" : "COPIAR PIX COPIA E COLA"}
             </button>
-
-            {!paymentConfirmed && (
-              <a
-                href={`https://api.whatsapp.com/send/?phone=5599984899640&text=${encodeURIComponent(`Olá! Segue meu comprovante de pagamento.\n\nPedido: ${orderId}\nNome: ${nome}\nValor: R$ ${valor}`)}&type=phone_number&app_absent=0`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="mt-4 w-full py-3.5 rounded-lg bg-[#25D366] text-white font-bold text-sm tracking-wide hover:bg-[#1ebe57] transition-colors flex items-center justify-center gap-2"
-              >
-                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="currentColor">
-                  <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-                </svg>
-                ENVIAR COMPROVANTE VIA WHATSAPP
-              </a>
-            )}
           </div>
         </div>
 
+        {/* Receipt Upload + Auto Approval Section */}
+        {!paymentConfirmed && (
+          <div className="relative border-2 border-primary/30 rounded-xl overflow-hidden mb-6 bg-gradient-to-br from-primary/5 via-background to-accent/5">
+            {/* Decorative top bar */}
+            <div className="bg-gradient-to-r from-primary to-primary/80 px-6 py-3 flex items-center gap-2">
+              <ShieldCheck className="w-5 h-5 text-primary-foreground" />
+              <span className="text-primary-foreground font-semibold text-sm">Confirmação Rápida de Pagamento</span>
+            </div>
+
+            <div className="p-6">
+              {/* Step indicator */}
+              <div className="flex items-center gap-3 mb-5">
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">1</div>
+                  <span className="text-sm text-foreground font-medium">Pague o Pix</span>
+                </div>
+                <div className="h-px flex-1 bg-border" />
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">2</div>
+                  <span className="text-sm text-foreground font-medium">Envie o comprovante</span>
+                </div>
+                <div className="h-px flex-1 bg-border" />
+                <div className="flex items-center gap-2">
+                  <div className="w-7 h-7 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-xs font-bold">3</div>
+                  <span className="text-sm text-muted-foreground font-medium">Receba o atestado</span>
+                </div>
+              </div>
+
+              <p className="text-muted-foreground text-sm mb-5 leading-relaxed">
+                Após realizar o pagamento, envie o <strong className="text-foreground">comprovante de pagamento</strong> abaixo. 
+                Seu atestado será gerado <strong className="text-foreground">automaticamente em segundos</strong>!
+              </p>
+
+              {/* Upload area */}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp,application/pdf"
+                onChange={handleReceiptUpload}
+                className="hidden"
+              />
+
+              {!receiptUploaded ? (
+                <button
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={receiptUploading}
+                  className="w-full border-2 border-dashed border-primary/40 hover:border-primary rounded-xl p-6 transition-all hover:bg-primary/5 group disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {receiptUploading ? (
+                    <div className="flex flex-col items-center gap-3">
+                      <Loader2 className="w-10 h-10 text-primary animate-spin" />
+                      <span className="text-sm font-medium text-foreground">Enviando comprovante...</span>
+                    </div>
+                  ) : (
+                    <div className="flex flex-col items-center gap-3">
+                      <div className="w-14 h-14 rounded-full bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center transition-colors">
+                        <Upload className="w-7 h-7 text-primary" />
+                      </div>
+                      <div className="text-center">
+                        <span className="text-base font-semibold text-foreground block">Clique para enviar o comprovante</span>
+                        <span className="text-xs text-muted-foreground mt-1 block">Formatos aceitos: JPG, PNG ou PDF (máx. 10MB)</span>
+                      </div>
+                    </div>
+                  )}
+                </button>
+              ) : (
+                <div className="w-full border-2 border-green-500/40 bg-green-50 dark:bg-green-950/20 rounded-xl p-4 flex items-center gap-3">
+                  <FileCheck className="w-8 h-8 text-green-600 flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-foreground">Comprovante enviado!</p>
+                    <p className="text-xs text-muted-foreground truncate">{receiptFileName}</p>
+                  </div>
+                  <CheckCircle className="w-6 h-6 text-green-600 flex-shrink-0" />
+                </div>
+              )}
+
+              {/* WhatsApp support - blocked until receipt uploaded */}
+              <div className="mt-4 pt-4 border-t border-border">
+                <p className="text-xs text-muted-foreground text-center mb-3">
+                  {receiptUploaded 
+                    ? "Precisa de ajuda? Fale com nosso suporte:" 
+                    : "Envie o comprovante acima para liberar o suporte via WhatsApp"}
+                </p>
+                {receiptUploaded ? (
+                  <a
+                    href={`https://api.whatsapp.com/send/?phone=5599984899640&text=${encodeURIComponent(`Olá! Enviei o comprovante de pagamento.\n\nPedido: ${orderId}\nNome: ${nome}\nValor: R$ ${valor}`)}&type=phone_number&app_absent=0`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="w-full py-3 rounded-lg bg-[#25D366] text-white font-bold text-sm tracking-wide hover:bg-[#1ebe57] transition-colors flex items-center justify-center gap-2"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+                    </svg>
+                    FALAR COM SUPORTE
+                  </a>
+                ) : (
+                  <button
+                    disabled
+                    className="w-full py-3 rounded-lg bg-muted text-muted-foreground font-bold text-sm tracking-wide flex items-center justify-center gap-2 cursor-not-allowed opacity-60"
+                  >
+                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="opacity-50">
+                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+                    </svg>
+                    ENVIE O COMPROVANTE PARA LIBERAR
+                  </button>
+                )}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Payment confirmed + PDF ready */}
         {paymentConfirmed && pdfUrl && (
           <div className="border-2 border-green-500 bg-green-50 dark:bg-green-950/20 rounded-xl p-6 mb-6 text-center">
             <CheckCircle className="w-12 h-12 text-green-600 mx-auto mb-4" />
@@ -245,6 +415,7 @@ const Pagamento = () => {
           </div>
         )}
 
+        {/* Payment confirmed, generating PDF */}
         {paymentConfirmed && !pdfUrl && (
           <div className="border-2 border-green-500 bg-green-50 dark:bg-green-950/20 rounded-xl p-6 mb-6 text-center">
             <CheckCircle className="w-12 h-12 text-green-600 mx-auto mb-4" />
@@ -299,6 +470,7 @@ const Pagamento = () => {
         </div>
       </div>
 
+      {/* Floating WhatsApp support button */}
       <a
         href="https://api.whatsapp.com/send/?phone=5599984899640&text=Ol%C3%A1%2C%20preciso%20de%20suporte&type=phone_number&app_absent=0"
         target="_blank"
