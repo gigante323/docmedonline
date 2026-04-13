@@ -37,6 +37,9 @@ const Pagamento = () => {
   const [receiptUploaded, setReceiptUploaded] = useState(false);
   const [receiptFileName, setReceiptFileName] = useState("");
   const [generatingPdf, setGeneratingPdf] = useState(false);
+  const [receiptRejected, setReceiptRejected] = useState(false);
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [analyzingReceipt, setAnalyzingReceipt] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Load PIX settings from database
