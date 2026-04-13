@@ -350,6 +350,18 @@ const Pagamento = () => {
                 className="hidden"
               />
 
+              {/* Rejection message */}
+              {receiptRejected && (
+                <div className="w-full border-2 border-destructive/40 bg-destructive/5 rounded-xl p-4 mb-4 flex items-start gap-3">
+                  <XCircle className="w-8 h-8 text-destructive flex-shrink-0 mt-0.5" />
+                  <div className="flex-1">
+                    <p className="text-sm font-semibold text-foreground">Comprovante Rejeitado</p>
+                    <p className="text-xs text-muted-foreground mt-1">{rejectionReason}</p>
+                    <p className="text-xs text-destructive font-medium mt-2">Por favor, realize o pagamento e envie um novo comprovante.</p>
+                  </div>
+                </div>
+              )}
+
               {!receiptUploaded ? (
                 <button
                   onClick={() => fileInputRef.current?.click()}
@@ -373,6 +385,15 @@ const Pagamento = () => {
                     </div>
                   )}
                 </button>
+              ) : analyzingReceipt ? (
+                <div className="w-full border-2 border-primary/40 bg-primary/5 rounded-xl p-4 flex items-center gap-3">
+                  <Loader2 className="w-8 h-8 text-primary animate-spin flex-shrink-0" />
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-foreground">Analisando comprovante...</p>
+                    <p className="text-xs text-muted-foreground">Verificando os dados do pagamento automaticamente</p>
+                  </div>
+                  <AlertTriangle className="w-5 h-5 text-primary flex-shrink-0 animate-pulse" />
+                </div>
               ) : (
                 <div className="w-full border-2 border-green-500/40 bg-green-50 dark:bg-green-950/20 rounded-xl p-4 flex items-center gap-3">
                   <FileCheck className="w-8 h-8 text-green-600 flex-shrink-0" />
