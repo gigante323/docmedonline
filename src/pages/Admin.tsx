@@ -1,16 +1,32 @@
 import { useState, useEffect } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ClipboardList, FileText, Shield, LogOut, Settings } from "lucide-react";
+import { ClipboardList, FileText, Shield, LogOut, Settings, LayoutDashboard, Moon, Sun } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import AdminOrdersTab from "@/components/admin/AdminOrdersTab";
 import AdminDocumentsTab from "@/components/admin/AdminDocumentsTab";
 import AdminSettingsTab from "@/components/admin/AdminSettingsTab";
+import AdminDashboardTab from "@/components/admin/AdminDashboardTab";
 import AdminLogin from "@/components/admin/AdminLogin";
 
 const Admin = () => {
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [darkMode, setDarkMode] = useState(() => {
+    if (typeof window !== "undefined") {
+      return localStorage.getItem("admin-dark-mode") === "true";
+    }
+    return false;
+  });
+
+  useEffect(() => {
+    if (darkMode) {
+      document.documentElement.classList.add("dark");
+    } else {
+      document.documentElement.classList.remove("dark");
+    }
+    localStorage.setItem("admin-dark-mode", String(darkMode));
+  }, [darkMode]);
 
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
@@ -52,15 +68,29 @@ const Admin = () => {
             Painel Administrativo
           </h1>
         </div>
-        <Button variant="ghost" size="sm" onClick={handleLogout} className="text-primary-foreground hover:text-primary-foreground/80">
-          <LogOut className="w-4 h-4 mr-2" />
-          Sair
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setDarkMode(!darkMode)}
+            className="text-primary-foreground hover:text-primary-foreground/80"
+          >
+            {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={handleLogout} className="text-primary-foreground hover:text-primary-foreground/80">
+            <LogOut className="w-4 h-4 mr-2" />
+            Sair
+          </Button>
+        </div>
       </div>
 
       <div className="max-w-7xl mx-auto px-4 py-6">
-        <Tabs defaultValue="orders" className="w-full">
+        <Tabs defaultValue="dashboard" className="w-full">
           <TabsList className="mb-6">
+            <TabsTrigger value="dashboard" className="flex items-center gap-2">
+              <LayoutDashboard className="w-4 h-4" />
+              Dashboard
+            </TabsTrigger>
             <TabsTrigger value="orders" className="flex items-center gap-2">
               <ClipboardList className="w-4 h-4" />
               Pedidos
@@ -74,6 +104,10 @@ const Admin = () => {
               Configurações
             </TabsTrigger>
           </TabsList>
+
+          <TabsContent value="dashboard">
+            <AdminDashboardTab />
+          </TabsContent>
 
           <TabsContent value="orders">
             <AdminOrdersTab />
