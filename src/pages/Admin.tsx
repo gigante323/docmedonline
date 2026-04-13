@@ -1,14 +1,25 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ClipboardList, FileText, LogOut, Settings, LayoutDashboard, Moon, Sun } from "lucide-react";
 import logoImg from "@/assets/logo.png";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import AdminOrdersTab from "@/components/admin/AdminOrdersTab";
 import AdminDocumentsTab from "@/components/admin/AdminDocumentsTab";
 import AdminSettingsTab from "@/components/admin/AdminSettingsTab";
 import AdminDashboardTab from "@/components/admin/AdminDashboardTab";
 import AdminLogin from "@/components/admin/AdminLogin";
+
+const SALE_SOUND_URL = "https://cdn.pixabay.com/audio/2022/03/10/audio_c9b59f5868.mp3";
+
+const playSaleSound = () => {
+  try {
+    const audio = new Audio(SALE_SOUND_URL);
+    audio.volume = 0.7;
+    audio.play().catch(() => {});
+  } catch {}
+};
 
 const Admin = () => {
   const [session, setSession] = useState<any>(null);
