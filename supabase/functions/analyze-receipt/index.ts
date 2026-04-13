@@ -1,4 +1,7 @@
-import { corsHeaders } from "../_shared/cors.ts";
+const corsHeaders = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const VALID_VALUES = ["39.90", "49.90", "59.90", "69.90", "79.90", "89.90", "99.90"];
