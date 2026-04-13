@@ -149,9 +149,9 @@ RETORNE APENAS um JSON puro (sem markdown, sem crases, sem explicação):
 
 REGRAS DE ANÁLISE:
 1. VALOR: Procure o valor principal da transação. Valores válidos aceitos: ${validValuesStr}. Considere variações como "39,90", "R$39,90", "R$ 39.90".
-2. AGENDAMENTO: Se houver qualquer indicação de agendamento como "agendamento", "agendado", "agendada", "programado", "programada", "data prevista de pagamento", "pagamento agendado" ou "será realizado", retorne is_agendamento = true.
-3. COMPROVANTE VÁLIDO: true apenas se parecer um comprovante PIX real.
-4. Seja rigoroso. Em caso de dúvida sobre agendamento, prefira true quando houver indícios textuais claros. Em caso de dúvida sobre valor, retorne null.`,
+2. AGENDAMENTO: Retorne is_agendamento = true SOMENTE se o comprovante contiver EXPLICITAMENTE uma das seguintes palavras/frases: "agendamento", "agendado", "agendada", "programado", "programada", "data prevista de pagamento", "pagamento agendado", "será realizado". Se NENHUMA dessas palavras aparecer no comprovante, retorne is_agendamento = false. NÃO infira agendamento por data futura ou qualquer outro motivo - apenas pela presença explícita dessas palavras.
+3. COMPROVANTE VÁLIDO: true se parecer um comprovante PIX real (contém informações como valor, data, instituição, etc).
+4. Em caso de dúvida sobre agendamento, prefira false (só marque true se a palavra estiver claramente visível). Em caso de dúvida sobre valor, retorne null.`,
         },
         {
           role: "user",
