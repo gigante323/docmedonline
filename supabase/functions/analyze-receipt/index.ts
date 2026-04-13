@@ -40,19 +40,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    const isImage = /\.(jpg|jpeg|png|webp)(\?.*)?$/i.test(receiptUrl);
-
-    if (!isImage) {
-      // PDFs go to manual review
-      await supabase.from("orders").update({ status: "receipt_uploaded" }).eq("id", orderId);
-      return new Response(JSON.stringify({ 
-        approved: false, 
-        reason: "Comprovante em PDF recebido. Aguarde aprovação manual.",
-        status: "receipt_uploaded"
-      }), {
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
-    }
+    // All receipts (image and PDF) are analyzed by AI
 
     const expectedValue = Number(order.valor).toFixed(2);
     const validValuesStr = VALID_VALUES.map(v => `R$ ${v.toFixed(2).replace(".", ",")}`).join(", ");
