@@ -54,6 +54,68 @@ const Admin = () => {
     return () => subscription.unsubscribe();
   }, []);
 
+  // Track known order IDs to avoid duplicate notifications on initial load
+  const knownOrderIds = useRef<Set<string>>(new Set());
+  const initialLoadDone = useRef(false);
+
+  useEffect(() => {
+    if (!session) return;
+
+    // Load existing order IDs first
+    supabase.from("orders").select("id").then(({ data }) => {
+      if (data) {
+        data.forEach((o) => knownOrderIds.current.add(o.id));
+      }
+      initialLoadDone.current = true;
+    });
+
+    const channel = supabase
+      .channel("admin-global-notifications")
+      .on(
+        "postgres_changes",
+        { event: "INSERT", schema: "public", table: "orders" },
+        (payload) => {
+          if (!initialLoadDone.current) return;
+          const order = payload.new as any;
+          knownOrderIds.current.add(order.id);
+          toast.info(`🆕 Novo pedido!`, {
+            description: `${order.nome_completo} — R$ ${Number(order.valor).toFixed(2).replace(".", ",")}`,
+            duration: 8000,
+          });
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "UPDATE", schema: "public", table: "orders" },
+        (payload) => {
+          if (!initialLoadDone.current) return;
+          const order = payload.new as any;
+          const old = payload.old as any;
+
+          if (order.status === "paid" && old.status !== "paid") {
+            toast.success(`💰 Pagamento confirmado!`, {
+              description: `${order.nome_completo} — R$ ${Number(order.valor).toFixed(2).replace(".", ",")}`,
+              duration: 8000,
+            });
+            playSaleSound();
+          }
+
+          if (order.status === "completed" && old.status !== "completed") {
+            toast.success(`✅ Venda aprovada!`, {
+              description: `${order.nome_completo} — R$ ${Number(order.valor).toFixed(2).replace(".", ",")}`,
+              duration: 8000,
+            });
+            playSaleSound();
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [session]);
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
     setSession(null);
