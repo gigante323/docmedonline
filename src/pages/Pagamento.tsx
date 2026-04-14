@@ -5,9 +5,6 @@ import { QRCodeSVG } from "qrcode.react";
 import pixLogo from "@/assets/pix.svg";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { generatePixPayload } from "@/lib/pix-payload";
-
-const PIX_KEY = "f25af15f-8f11-445a-b77a-8c9708eb62c5";
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
@@ -27,10 +24,12 @@ const Pagamento = () => {
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [polling, setPolling] = useState(true);
-  const [merchantName, setMerchantName] = useState("DOCMED ONLINE");
-  const [merchantCity, setMerchantCity] = useState("SAO PAULO");
-  const [settingsLoaded, setSettingsLoaded] = useState(false);
-  const [pixKeyFromDb, setPixKeyFromDb] = useState(PIX_KEY);
+
+  // FreePay state
+  const [freepayLoading, setFreepayLoading] = useState(true);
+  const [freepayError, setFreepayError] = useState("");
+  const [pixCopyPaste, setPixCopyPaste] = useState("");
+  const [pixQrCodeBase64, setPixQrCodeBase64] = useState("");
 
   // Receipt upload state
   const [receiptUploading, setReceiptUploading] = useState(false);
@@ -42,40 +41,53 @@ const Pagamento = () => {
   const [analyzingReceipt, setAnalyzingReceipt] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Load PIX settings from database
+  // Call FreePay create-payment on mount
   useEffect(() => {
-    const loadSettings = async () => {
-      const { data } = await supabase
-        .from("app_settings")
-        .select("key, value")
-        .in("key", ["pix_key", "merchant_name", "merchant_city"]);
+    if (!orderId) {
+      setFreepayLoading(false);
+      return;
+    }
 
-      if (data) {
-        data.forEach((row) => {
-          if (row.key === "pix_key" && row.value) setPixKeyFromDb(row.value);
-          if (row.key === "merchant_name" && row.value) setMerchantName(row.value);
-          if (row.key === "merchant_city" && row.value) setMerchantCity(row.value);
+    const createPayment = async () => {
+      try {
+        setFreepayLoading(true);
+        setFreepayError("");
+
+        const { data, error } = await supabase.functions.invoke("create-payment", {
+          body: { orderId },
         });
+
+        if (error) {
+          console.error("FreePay error:", error);
+          setFreepayError("Erro ao gerar pagamento. Tente recarregar a página.");
+          return;
+        }
+
+        console.log("FreePay response:", data);
+
+        // Extract PIX data from FreePay response
+        const pixData = data?.pix || data?.transaction?.pix || data;
+        const qrCode = pixData?.qr_code || pixData?.qrcode || pixData?.qr_code_base64 || "";
+        const copyPaste = pixData?.copy_and_paste || pixData?.qr_code_text || pixData?.emv || pixData?.pix_copy_paste || "";
+
+        if (copyPaste) setPixCopyPaste(copyPaste);
+        if (qrCode) setPixQrCodeBase64(qrCode);
+
+        // If neither QR code nor copy-paste, try to use the full response
+        if (!copyPaste && !qrCode) {
+          console.warn("Could not extract PIX data from FreePay response:", data);
+          setFreepayError("Dados do PIX não encontrados na resposta do gateway.");
+        }
+      } catch (err) {
+        console.error("Error creating payment:", err);
+        setFreepayError("Erro ao conectar com o gateway de pagamento.");
+      } finally {
+        setFreepayLoading(false);
       }
-      setSettingsLoaded(true);
     };
-    loadSettings();
-  }, []);
 
-  // Generate static PIX payload
-  const valorNum = useMemo(() => {
-    return parseFloat(valor.replace(/\./g, "").replace(",", "."));
-  }, [valor]);
-
-  const pixPayload = useMemo(() => {
-    if (!settingsLoaded) return "";
-    return generatePixPayload({
-      pixKey: pixKeyFromDb,
-      merchantName,
-      merchantCity,
-      amount: valorNum,
-    });
-  }, [pixKeyFromDb, merchantName, merchantCity, valorNum, settingsLoaded]);
+    createPayment();
+  }, [orderId]);
 
   const vencimento = useMemo(() => {
     const now = new Date();
