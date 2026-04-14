@@ -155,7 +155,7 @@ const Pagamento = () => {
 
   const handleCopy = async () => {
     try {
-      await navigator.clipboard.writeText(pixPayload);
+      await navigator.clipboard.writeText(pixCopyPaste);
       setCopied(true);
       toast({ title: "Pix Copia e Cola copiado!", description: "Cole no app do seu banco." });
       setTimeout(() => setCopied(false), 3000);
