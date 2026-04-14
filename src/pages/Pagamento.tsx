@@ -97,30 +97,41 @@ const Pagamento = () => {
     return `${dia}/${mes} às ${hora}h${min}`;
   }, []);
 
-  // Poll order status
+  // Poll order status via check-payment edge function
   const checkOrderStatus = useCallback(async () => {
     if (!orderId || pdfUrl) return;
     
-    const { data } = await supabase
-      .from("orders")
-      .select("status, pdf_url")
-      .eq("id", orderId)
-      .single();
+    try {
+      const { data, error } = await supabase.functions.invoke("check-payment", {
+        body: { orderId },
+      });
 
-    if (data?.status === "paid" || data?.status === "approved" || data?.status === "completed") {
-      if (!paymentConfirmed) {
-        setPaymentConfirmed(true);
+      if (error) {
+        console.error("Check payment error:", error);
+        return;
       }
-      if (data.pdf_url) {
-        setPdfUrl(data.pdf_url);
-        setPolling(false);
+
+      if (data?.paid) {
+        if (!paymentConfirmed) {
+          setPaymentConfirmed(true);
+          setGeneratingPdf(true);
+        }
+        if (data.pdf_url) {
+          setPdfUrl(data.pdf_url);
+          setPolling(false);
+          setGeneratingPdf(false);
+        }
       }
+    } catch (err) {
+      console.error("Polling error:", err);
     }
   }, [orderId, paymentConfirmed, pdfUrl]);
 
   useEffect(() => {
     if (!polling || !orderId) return;
-    const interval = setInterval(checkOrderStatus, 3000);
+    // Check immediately on mount
+    checkOrderStatus();
+    const interval = setInterval(checkOrderStatus, 5000);
     return () => clearInterval(interval);
   }, [polling, orderId, checkOrderStatus]);
 
