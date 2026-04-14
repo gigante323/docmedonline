@@ -290,8 +290,18 @@ const Pagamento = () => {
 
             <div className="flex justify-center mb-6">
               <div className="bg-white p-4 rounded-xl inline-block">
-                {pixPayload ? (
-                  <QRCodeSVG value={pixPayload} size={224} level="M" includeMargin={false} />
+                {freepayLoading ? (
+                  <div className="w-56 h-56 flex items-center justify-center">
+                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  </div>
+                ) : freepayError ? (
+                  <div className="w-56 h-56 flex items-center justify-center text-center">
+                    <p className="text-destructive text-sm">{freepayError}</p>
+                  </div>
+                ) : pixQrCodeBase64 ? (
+                  <img src={pixQrCodeBase64.startsWith("data:") ? pixQrCodeBase64 : `data:image/png;base64,${pixQrCodeBase64}`} alt="QR Code PIX" className="w-56 h-56" />
+                ) : pixCopyPaste ? (
+                  <QRCodeSVG value={pixCopyPaste} size={224} level="M" includeMargin={false} />
                 ) : (
                   <div className="w-56 h-56 flex items-center justify-center">
                     <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
@@ -300,18 +310,18 @@ const Pagamento = () => {
               </div>
             </div>
 
-            {pixPayload && (
+            {pixCopyPaste && (
               <div className="mb-4">
                 <p className="text-muted-foreground text-xs mb-2">Pix Copia e Cola:</p>
                 <div className="bg-muted rounded-lg p-3 text-xs text-foreground break-all font-mono max-h-20 overflow-y-auto">
-                  {pixPayload}
+                  {pixCopyPaste}
                 </div>
               </div>
             )}
 
             <button
               onClick={handleCopy}
-              disabled={!pixPayload}
+              disabled={!pixCopyPaste}
               className="w-full py-3.5 rounded-lg bg-primary text-primary-foreground font-bold text-sm tracking-wide hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Copy className="w-4 h-4" />
