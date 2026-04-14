@@ -65,16 +65,14 @@ const Pagamento = () => {
 
         console.log("FreePay response:", data);
 
-        // Extract PIX data from FreePay response
-        const pixData = data?.pix || data?.transaction?.pix || data;
-        const qrCode = pixData?.qr_code || pixData?.qrcode || pixData?.qr_code_base64 || "";
-        const copyPaste = pixData?.copy_and_paste || pixData?.qr_code_text || pixData?.emv || pixData?.pix_copy_paste || "";
+        // Extract PIX data from FreePay response (structure: data.data.pix.qr_code)
+        const innerData = data?.data || data;
+        const pixData = innerData?.pix || innerData?.transaction?.pix;
+        const qrCodeEmv = pixData?.qr_code || pixData?.qrcode || pixData?.copy_and_paste || pixData?.emv || "";
 
-        if (copyPaste) setPixCopyPaste(copyPaste);
-        if (qrCode) setPixQrCodeBase64(qrCode);
-
-        // If neither QR code nor copy-paste, try to use the full response
-        if (!copyPaste && !qrCode) {
+        if (qrCodeEmv) {
+          setPixCopyPaste(qrCodeEmv);
+        } else {
           console.warn("Could not extract PIX data from FreePay response:", data);
           setFreepayError("Dados do PIX não encontrados na resposta do gateway.");
         }
