@@ -7,6 +7,39 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+function mapFreepayStatus(status: string): string {
+  const upper = (status || "").toUpperCase();
+  switch (upper) {
+    case "PAGO":
+    case "PAID":
+    case "APPROVED":
+    case "CAPTURED":
+      return "paid";
+    case "RECUSADO":
+    case "REFUSED":
+    case "REJECTED":
+    case "FAILED":
+      return "rejected";
+    case "REEMBOLSADO":
+    case "REFUNDED":
+    case "ESTORNO":
+    case "ESTORNO PRÉVIO":
+      return "refunded";
+    case "EXPIRADO":
+    case "EXPIRED":
+      return "expired";
+    case "ERRO":
+    case "ERROR":
+      return "error";
+    case "PENDING":
+    case "PENDENTE":
+    case "WAITING_PAYMENT":
+      return "awaiting_payment";
+    default:
+      return "pending";
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
@@ -20,9 +53,9 @@ Deno.serve(async (req) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabase = createClient(supabaseUrl, supabaseKey);
 
-    // FreePay sends status updates - extract order_id from metadata
-    const orderId = payload?.metadata?.order_id || payload?.transaction?.metadata?.order_id;
-    const status = payload?.status || payload?.transaction?.status;
+    // FreePay webhook payload - extract order_id and status
+    const orderId = payload?.metadata?.order_id || payload?.transaction?.metadata?.order_id || payload?.MetaData?.order_id;
+    const status = payload?.Status || payload?.status || payload?.transaction?.status;
 
     if (!orderId) {
       console.log("No order_id in webhook payload");
@@ -32,19 +65,7 @@ Deno.serve(async (req) => {
       });
     }
 
-    // Map FreePay status to our internal status
-    let internalStatus = "pending";
-    const lowerStatus = (status || "").toLowerCase();
-    
-    if (lowerStatus === "paid" || lowerStatus === "approved" || lowerStatus === "captured") {
-      internalStatus = "paid";
-    } else if (lowerStatus === "refused" || lowerStatus === "rejected" || lowerStatus === "failed") {
-      internalStatus = "rejected";
-    } else if (lowerStatus === "refunded") {
-      internalStatus = "refunded";
-    } else if (lowerStatus === "pending" || lowerStatus === "waiting_payment") {
-      internalStatus = "awaiting_payment";
-    }
+    const internalStatus = mapFreepayStatus(status);
 
     await supabase
       .from("orders")
@@ -54,18 +75,16 @@ Deno.serve(async (req) => {
       })
       .eq("id", orderId);
 
-    console.log(`Order ${orderId} updated to ${internalStatus}`);
+    console.log(`Order ${orderId} updated to ${internalStatus} (raw: ${status})`);
 
     // If paid, auto-generate certificate and notify Utmify
     if (internalStatus === "paid") {
-      // Fetch order data for Utmify notification
       const { data: orderData } = await supabase
         .from("orders")
         .select("*")
         .eq("id", orderId)
         .single();
 
-      // Notify Utmify - paid
       try {
         await fetch(`${supabaseUrl}/functions/v1/notify-utmify`, {
           method: "POST",
