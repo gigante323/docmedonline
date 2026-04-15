@@ -131,7 +131,7 @@ const Pagamento = () => {
     if (!polling || !orderId) return;
     // Check immediately on mount
     checkOrderStatus();
-    const interval = setInterval(checkOrderStatus, 5000);
+    const interval = setInterval(checkOrderStatus, 2000);
     return () => clearInterval(interval);
   }, [polling, orderId, checkOrderStatus]);
 
