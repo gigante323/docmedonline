@@ -108,16 +108,20 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
 
   const validationUrl = `${VALIDATION_BASE}/${orderId}`;
 
-  // Check for custom logo URL in app_settings
+  // Check for per-order custom logo first, then global setting, then default
   let headerLogoUrl = `${STORAGE_BASE}/logo_header.png`;
-  const { data: logoSetting } = await supabase
-    .from("app_settings")
-    .select("value")
-    .eq("key", "certificate_logo_url")
-    .single();
-  if (logoSetting?.value) {
-    // Remove cache-busting param if present
-    headerLogoUrl = logoSetting.value.split("?")[0];
+  const orderLogoUrl = order.custom_logo_url as string | null;
+  if (orderLogoUrl) {
+    headerLogoUrl = orderLogoUrl.split("?")[0];
+  } else {
+    const { data: logoSetting } = await supabase
+      .from("app_settings")
+      .select("value")
+      .eq("key", "certificate_logo_url")
+      .single();
+    if (logoSetting?.value) {
+      headerLogoUrl = logoSetting.value.split("?")[0];
+    }
   }
 
   const [headerLogoBytes, icpLogoBytes, qrCodeBytes] = await Promise.all([

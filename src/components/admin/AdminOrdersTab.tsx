@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import {
@@ -12,9 +12,9 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  CheckCircle, XCircle, Eye, Download, Loader2, RefreshCw, Search, Trash2, MessageCircle,
+  CheckCircle, XCircle, Eye, Download, Loader2, RefreshCw, Search, Trash2, MessageCircle, ImageIcon, Upload,
 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -35,10 +35,14 @@ const AdminOrdersTab = () => {
   const [search, setSearch] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [receiptDialog, setReceiptDialog] = useState(false);
+  const [logoDialog, setLogoDialog] = useState(false);
+  const [logoOrder, setLogoOrder] = useState<Order | null>(null);
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [approving, setApproving] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
   const [deletingAll, setDeletingAll] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
+  const logoFileRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const fetchOrders = async () => {
@@ -112,6 +116,70 @@ const AdminOrdersTab = () => {
     toast({ title: `${ids.length} pedido(s) apagado(s)` });
     fetchOrders();
     setDeletingAll(false);
+  };
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file || !logoOrder) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Selecione uma imagem (PNG, JPG)", variant: "destructive" });
+      return;
+    }
+
+    setUploadingLogo(true);
+    try {
+      const ext = file.name.split(".").pop() || "png";
+      const fileName = `logo_order_${logoOrder.id}.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("certificates")
+        .upload(fileName, file, { upsert: true, contentType: file.type });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("certificates")
+        .getPublicUrl(fileName);
+
+      const publicUrl = urlData.publicUrl;
+
+      const { error: updateError } = await supabase
+        .from("orders")
+        .update({ custom_logo_url: publicUrl } as any)
+        .eq("id", logoOrder.id);
+
+      if (updateError) throw updateError;
+
+      toast({ title: "Logo personalizada salva!", description: "Ao aprovar este pedido, o atestado usará esta logo." });
+      setLogoDialog(false);
+      fetchOrders();
+    } catch (err) {
+      console.error("Logo upload error:", err);
+      toast({ title: "Erro ao enviar logo", variant: "destructive" });
+    } finally {
+      setUploadingLogo(false);
+      if (logoFileRef.current) logoFileRef.current.value = "";
+    }
+  };
+
+  const handleRemoveLogo = async () => {
+    if (!logoOrder) return;
+    setUploadingLogo(true);
+    try {
+      await supabase
+        .from("orders")
+        .update({ custom_logo_url: null } as any)
+        .eq("id", logoOrder.id);
+
+      toast({ title: "Logo removida", description: "Será usada a logo padrão." });
+      setLogoDialog(false);
+      fetchOrders();
+    } catch {
+      toast({ title: "Erro ao remover logo", variant: "destructive" });
+    } finally {
+      setUploadingLogo(false);
+    }
   };
 
   const getFilteredByTab = (list: Order[]) => {
@@ -262,6 +330,7 @@ const AdminOrdersTab = () => {
               ) : (
                 filtered.map((order) => {
                   const st = statusLabels[order.status] || statusLabels.pending;
+                  const hasCustomLogo = !!(order as any).custom_logo_url;
                   return (
                     <TableRow key={order.id}>
                       <TableCell className="text-xs whitespace-nowrap">{formatDate(order.created_at)}</TableCell>
@@ -288,6 +357,15 @@ const AdminOrdersTab = () => {
                       </TableCell>
                       <TableCell>
                         <div className="flex items-center gap-1">
+                          {/* Logo personalizada */}
+                          <button
+                            onClick={() => { setLogoOrder(order); setLogoDialog(true); }}
+                            className={`p-1.5 rounded-md transition-colors ${hasCustomLogo ? 'bg-purple-100 text-purple-700 hover:bg-purple-200' : 'bg-gray-100 text-gray-500 hover:bg-gray-200'}`}
+                            title={hasCustomLogo ? "Logo personalizada (clique para trocar)" : "Definir logo personalizada"}
+                          >
+                            <ImageIcon className="w-4 h-4" />
+                          </button>
+
                           {["pending", "awaiting_payment"].includes(order.status) && (
                             <a
                               href={`https://api.whatsapp.com/send/?phone=55${order.telefone.replace(/\D/g, "")}&text=${encodeURIComponent(
@@ -373,6 +451,63 @@ const AdminOrdersTab = () => {
               )}
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Logo Dialog */}
+      <Dialog open={logoDialog} onOpenChange={setLogoDialog}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>Logo do Atestado</DialogTitle>
+            <DialogDescription>
+              {logoOrder?.nome_completo} — Defina uma logo personalizada para este pedido.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            {(logoOrder as any)?.custom_logo_url && (
+              <div className="p-4 bg-muted rounded-lg flex items-center justify-center">
+                <img
+                  src={(logoOrder as any).custom_logo_url}
+                  alt="Logo personalizada"
+                  className="max-h-16 object-contain"
+                />
+              </div>
+            )}
+
+            <input
+              ref={logoFileRef}
+              type="file"
+              accept="image/png,image/jpeg,image/jpg"
+              onChange={handleLogoUpload}
+              className="hidden"
+            />
+
+            <button
+              onClick={() => logoFileRef.current?.click()}
+              disabled={uploadingLogo}
+              className="w-full py-2.5 rounded-lg border border-input bg-background text-foreground text-sm font-medium hover:bg-muted transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            >
+              {uploadingLogo ? (
+                <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</>
+              ) : (
+                <><Upload className="w-4 h-4" /> {(logoOrder as any)?.custom_logo_url ? "Trocar Logo" : "Enviar Logo"}</>
+              )}
+            </button>
+
+            {(logoOrder as any)?.custom_logo_url && (
+              <button
+                onClick={handleRemoveLogo}
+                disabled={uploadingLogo}
+                className="w-full py-2 rounded-lg border border-destructive text-destructive text-sm font-medium hover:bg-destructive/10 transition-colors disabled:opacity-50"
+              >
+                Remover Logo (usar padrão)
+              </button>
+            )}
+
+            <p className="text-xs text-muted-foreground text-center">
+              Se nenhuma logo for definida, será usada a logo padrão global.
+            </p>
+          </div>
         </DialogContent>
       </Dialog>
 
