@@ -107,8 +107,21 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
   const validationUrl = `${VALIDATION_BASE}/${orderId}`;
+
+  // Check for custom logo URL in app_settings
+  let headerLogoUrl = `${STORAGE_BASE}/logo_header.png`;
+  const { data: logoSetting } = await supabase
+    .from("app_settings")
+    .select("value")
+    .eq("key", "certificate_logo_url")
+    .single();
+  if (logoSetting?.value) {
+    // Remove cache-busting param if present
+    headerLogoUrl = logoSetting.value.split("?")[0];
+  }
+
   const [headerLogoBytes, icpLogoBytes, qrCodeBytes] = await Promise.all([
-    fetchImage(`${STORAGE_BASE}/logo_header.png`),
+    fetchImage(headerLogoUrl),
     fetchImage(`${STORAGE_BASE}/icp_brasil.png`),
     generateQRCodePng(validationUrl),
   ]);
