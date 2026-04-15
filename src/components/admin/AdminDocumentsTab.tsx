@@ -14,6 +14,7 @@ type Order = Tables<"orders">;
 
 const AdminDocumentsTab = () => {
   const [orders, setOrders] = useState<Order[]>([]);
+  const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
   const [editOrder, setEditOrder] = useState<Order | null>(null);
   const [editDialog, setEditDialog] = useState(false);
