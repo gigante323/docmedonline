@@ -181,14 +181,14 @@ const AdminDocumentsTab = () => {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {orders.length === 0 ? (
+              {filteredOrders.length === 0 ? (
                 <TableRow>
                   <TableCell colSpan={8} className="text-center py-8 text-muted-foreground">
-                    Nenhum documento encontrado.
+                    {searchTerm ? "Nenhum cliente encontrado." : "Nenhum documento encontrado."}
                   </TableCell>
                 </TableRow>
               ) : (
-                orders.map((order) => (
+                filteredOrders.map((order) => (
                   <TableRow key={order.id}>
                     <TableCell className="text-xs whitespace-nowrap">
                       {new Date(order.created_at).toLocaleDateString("pt-BR")}
