@@ -133,7 +133,9 @@ const AdminDocumentsTab = () => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
-  const completedOrders = orders.filter((o) => o.status === "completed" || o.pdf_url);
+  const filteredOrders = orders.filter((o) =>
+    searchTerm === "" || o.nome_completo?.toLowerCase().includes(searchTerm.toLowerCase())
+  );
 
   return (
     <div>
@@ -147,6 +149,16 @@ const AdminDocumentsTab = () => {
         >
           <RefreshCw className="w-4 h-4 text-muted-foreground" />
         </button>
+      </div>
+
+      <div className="mb-4">
+        <input
+          type="text"
+          placeholder="Pesquisar por nome do cliente..."
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="w-full px-4 py-2 rounded-lg border border-input bg-background text-foreground text-sm placeholder:text-muted-foreground focus:outline-none focus:ring-2 focus:ring-ring"
+        />
       </div>
 
       {loading ? (
