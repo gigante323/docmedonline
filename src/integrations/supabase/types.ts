@@ -70,6 +70,7 @@ export type Database = {
           complemento: string | null
           cpf: string
           created_at: string
+          custom_logo_url: string | null
           data_inicio: string
           data_nascimento: string
           dias_afastamento: number
@@ -99,6 +100,7 @@ export type Database = {
           complemento?: string | null
           cpf: string
           created_at?: string
+          custom_logo_url?: string | null
           data_inicio: string
           data_nascimento: string
           dias_afastamento?: number
@@ -128,6 +130,7 @@ export type Database = {
           complemento?: string | null
           cpf?: string
           created_at?: string
+          custom_logo_url?: string | null
           data_inicio?: string
           data_nascimento?: string
           dias_afastamento?: number
