@@ -130,7 +130,9 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
     generateQRCodePng(validationUrl),
   ]);
 
-  const headerLogo = await pdfDoc.embedPng(headerLogoBytes);
+  // Detect format: JPG starts with 0xFF 0xD8, otherwise assume PNG
+  const isJpg = headerLogoBytes[0] === 0xFF && headerLogoBytes[1] === 0xD8;
+  const headerLogo = isJpg ? await pdfDoc.embedJpg(headerLogoBytes) : await pdfDoc.embedPng(headerLogoBytes);
   const icpLogo = await pdfDoc.embedPng(icpLogoBytes);
   const qrCodeImage = await pdfDoc.embedPng(qrCodeBytes);
 
