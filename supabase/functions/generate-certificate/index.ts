@@ -98,7 +98,7 @@ async function generateQRCodePng(data: string): Promise<Uint8Array> {
   return bytes;
 }
 
-async function generatePDF(order: Record<string, unknown>, orderId: string, doctor: { nome: string; crm: string; endereco: string } | null): Promise<Uint8Array> {
+async function generatePDF(order: Record<string, unknown>, orderId: string, doctor: { nome: string; crm: string; endereco: string } | null, supabase: any): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([595.28, 841.89]); // A4
   const { width, height } = page.getSize();
@@ -107,8 +107,21 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
   const validationUrl = `${VALIDATION_BASE}/${orderId}`;
+
+  // Check for custom logo URL in app_settings
+  let headerLogoUrl = `${STORAGE_BASE}/logo_header.png`;
+  const { data: logoSetting } = await supabase
+    .from("app_settings")
+    .select("value")
+    .eq("key", "certificate_logo_url")
+    .single();
+  if (logoSetting?.value) {
+    // Remove cache-busting param if present
+    headerLogoUrl = logoSetting.value.split("?")[0];
+  }
+
   const [headerLogoBytes, icpLogoBytes, qrCodeBytes] = await Promise.all([
-    fetchImage(`${STORAGE_BASE}/logo_header.png`),
+    fetchImage(headerLogoUrl),
     fetchImage(`${STORAGE_BASE}/icp_brasil.png`),
     generateQRCodePng(validationUrl),
   ]);
@@ -492,7 +505,7 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .single();
 
-    const pdfBytes = await generatePDF(order, orderId, doctorData);
+    const pdfBytes = await generatePDF(order, orderId, doctorData, supabase);
 
     const fileName = `atestado_${orderId}.pdf`;
     const { error: uploadError } = await supabase.storage

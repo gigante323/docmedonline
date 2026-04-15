@@ -1,14 +1,18 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Save, Loader2, Key } from "lucide-react";
+import { Settings, Save, Loader2, Key, ImageIcon, Upload } from "lucide-react";
 
 const AdminSettingsTab = () => {
   const [pixKey, setPixKey] = useState("");
   const [merchantName, setMerchantName] = useState("");
   const [merchantCity, setMerchantCity] = useState("");
+  const [logoUrl, setLogoUrl] = useState("");
+  const [logoPreview, setLogoPreview] = useState("");
+  const [uploadingLogo, setUploadingLogo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
   const fetchSettings = async () => {
@@ -16,19 +20,67 @@ const AdminSettingsTab = () => {
     const { data } = await supabase
       .from("app_settings")
       .select("key, value")
-      .in("key", ["pix_key", "merchant_name", "merchant_city"]);
+      .in("key", ["pix_key", "merchant_name", "merchant_city", "certificate_logo_url"]);
 
     if (data) {
       (data as any[]).forEach((row: any) => {
         if (row.key === "pix_key") setPixKey(row.value);
         if (row.key === "merchant_name") setMerchantName(row.value);
         if (row.key === "merchant_city") setMerchantCity(row.value);
+        if (row.key === "certificate_logo_url") {
+          setLogoUrl(row.value);
+          setLogoPreview(row.value);
+        }
       });
     }
     setLoading(false);
   };
 
   useEffect(() => { fetchSettings(); }, []);
+
+  const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith("image/")) {
+      toast({ title: "Selecione uma imagem (PNG, JPG)", variant: "destructive" });
+      return;
+    }
+
+    setUploadingLogo(true);
+    try {
+      const ext = file.name.split(".").pop() || "png";
+      const fileName = `logo_header_custom.${ext}`;
+
+      const { error: uploadError } = await supabase.storage
+        .from("certificates")
+        .upload(fileName, file, { upsert: true, contentType: file.type });
+
+      if (uploadError) throw uploadError;
+
+      const { data: urlData } = supabase.storage
+        .from("certificates")
+        .getPublicUrl(fileName);
+
+      const publicUrl = urlData.publicUrl + "?t=" + Date.now();
+      setLogoUrl(publicUrl);
+      setLogoPreview(publicUrl);
+
+      // Save to app_settings
+      const { error: upsertError } = await supabase
+        .from("app_settings")
+        .upsert({ key: "certificate_logo_url", value: publicUrl, updated_at: new Date().toISOString() }, { onConflict: "key" });
+
+      if (upsertError) throw upsertError;
+
+      toast({ title: "Logo atualizada!", description: "A nova logo será usada nos próximos atestados gerados." });
+    } catch (err) {
+      console.error("Logo upload error:", err);
+      toast({ title: "Erro ao enviar logo", variant: "destructive" });
+    } finally {
+      setUploadingLogo(false);
+    }
+  };
 
   const handleSave = async () => {
     setSaving(true);
@@ -62,10 +114,51 @@ const AdminSettingsTab = () => {
   return (
     <div>
       <p className="text-muted-foreground text-sm mb-6">
-        Configure a chave PIX e os dados do recebedor para a página de pagamento.
+        Configure a chave PIX, dados do recebedor e a logo do atestado.
       </p>
 
       <div className="max-w-xl space-y-6">
+        {/* Certificate Logo */}
+        <div className="border border-border rounded-xl p-6">
+          <div className="flex items-center gap-2 mb-4">
+            <ImageIcon className="w-5 h-5 text-primary" />
+            <h3 className="font-bold text-foreground">Logo do Atestado (PDF)</h3>
+          </div>
+          <p className="text-xs text-muted-foreground mb-4">
+            Envie uma imagem PNG ou JPG para substituir a logo no cabeçalho do atestado.
+          </p>
+
+          {logoPreview && (
+            <div className="mb-4 p-4 bg-muted rounded-lg flex items-center justify-center">
+              <img
+                src={logoPreview}
+                alt="Logo atual do atestado"
+                className="max-h-16 object-contain"
+                onError={() => setLogoPreview("")}
+              />
+            </div>
+          )}
+
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept="image/png,image/jpeg,image/jpg"
+            onChange={handleLogoUpload}
+            className="hidden"
+          />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            disabled={uploadingLogo}
+            className="w-full py-2.5 rounded-lg border border-input bg-background text-foreground text-sm font-medium hover:bg-muted transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {uploadingLogo ? (
+              <><Loader2 className="w-4 h-4 animate-spin" /> Enviando...</>
+            ) : (
+              <><Upload className="w-4 h-4" /> {logoPreview ? "Trocar Logo" : "Enviar Logo"}</>
+            )}
+          </button>
+        </div>
+
         {/* PIX Key */}
         <div className="border border-border rounded-xl p-6">
           <div className="flex items-center gap-2 mb-4">
