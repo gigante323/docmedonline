@@ -95,8 +95,21 @@ const AdminOrdersTab = () => {
     fetchOrders();
   };
 
+  const archiveOrders = async (ordersToArchive: Order[]) => {
+    if (ordersToArchive.length === 0) return;
+    const records = ordersToArchive.map((o) => ({
+      original_order_id: o.id,
+      status: o.status,
+      valor: o.valor,
+      created_at: o.created_at,
+    }));
+    await supabase.from("archived_orders").insert(records as any);
+  };
+
   const handleDelete = async () => {
     if (!deleteTarget) return;
+    const orderToDelete = orders.find((o) => o.id === deleteTarget);
+    if (orderToDelete) await archiveOrders([orderToDelete]);
     const { error } = await supabase.from("orders").delete().eq("id", deleteTarget);
     if (error) {
       toast({ title: "Erro ao apagar pedido", variant: "destructive" });
@@ -109,12 +122,16 @@ const AdminOrdersTab = () => {
 
   const handleDeleteAll = async () => {
     setDeletingAll(true);
-    const ids = filtered.map((o) => o.id);
-    for (const id of ids) {
-      await supabase.from("orders").delete().eq("id", id);
+    const toDelete = filtered;
+    await archiveOrders(toDelete);
+    const ids = toDelete.map((o) => o.id);
+    const { error } = await supabase.from("orders").delete().in("id", ids);
+    if (error) {
+      toast({ title: "Erro ao apagar pedidos", variant: "destructive" });
+    } else {
+      toast({ title: `${ids.length} pedido(s) apagado(s)` });
+      fetchOrders();
     }
-    toast({ title: `${ids.length} pedido(s) apagado(s)` });
-    fetchOrders();
     setDeletingAll(false);
   };
 
