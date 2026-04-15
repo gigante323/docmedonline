@@ -1,0 +1,1 @@
+INSERT INTO app_settings (key, value) VALUES ('certificate_logo_url', '') ON CONFLICT (key) DO NOTHING;
