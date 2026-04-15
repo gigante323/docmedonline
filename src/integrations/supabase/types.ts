@@ -32,6 +32,33 @@ export type Database = {
         }
         Relationships: []
       }
+      archived_orders: {
+        Row: {
+          archived_at: string
+          created_at: string
+          id: string
+          original_order_id: string | null
+          status: string
+          valor: number
+        }
+        Insert: {
+          archived_at?: string
+          created_at: string
+          id?: string
+          original_order_id?: string | null
+          status: string
+          valor: number
+        }
+        Update: {
+          archived_at?: string
+          created_at?: string
+          id?: string
+          original_order_id?: string | null
+          status?: string
+          valor?: number
+        }
+        Relationships: []
+      }
       doctors: {
         Row: {
           cidade: string | null

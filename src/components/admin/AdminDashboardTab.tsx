@@ -51,11 +51,16 @@ const AdminDashboardTab = () => {
 
   const fetchOrders = async () => {
     setLoading(true);
-    const { data } = await supabase
-      .from("orders")
-      .select("id, status, valor, created_at")
-      .order("created_at", { ascending: false });
-    setAllOrders(data || []);
+    const [liveRes, archivedRes] = await Promise.all([
+      supabase.from("orders").select("id, status, valor, created_at").order("created_at", { ascending: false }),
+      supabase.from("archived_orders").select("original_order_id, status, valor, created_at").order("created_at", { ascending: false }),
+    ]);
+    const liveOrders = (liveRes.data || []).map((o: any) => ({ ...o, _source: "live" }));
+    const archivedOrders = (archivedRes.data || []).map((o: any) => ({ id: o.original_order_id, status: o.status, valor: o.valor, created_at: o.created_at, _source: "archived" }));
+    // Deduplicate: if an order exists in both live and archived, keep only the live one
+    const liveIds = new Set(liveOrders.map((o: any) => o.id));
+    const uniqueArchived = archivedOrders.filter((o: any) => !liveIds.has(o.id));
+    setAllOrders([...liveOrders, ...uniqueArchived]);
     setLoading(false);
   };
 
