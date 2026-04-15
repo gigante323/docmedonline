@@ -98,7 +98,7 @@ async function generateQRCodePng(data: string): Promise<Uint8Array> {
   return bytes;
 }
 
-async function generatePDF(order: Record<string, unknown>, orderId: string, doctor: { nome: string; crm: string; endereco: string } | null): Promise<Uint8Array> {
+async function generatePDF(order: Record<string, unknown>, orderId: string, doctor: { nome: string; crm: string; endereco: string } | null, supabase: any): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([595.28, 841.89]); // A4
   const { width, height } = page.getSize();
@@ -505,7 +505,7 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .single();
 
-    const pdfBytes = await generatePDF(order, orderId, doctorData);
+    const pdfBytes = await generatePDF(order, orderId, doctorData, supabase);
 
     const fileName = `atestado_${orderId}.pdf`;
     const { error: uploadError } = await supabase.storage
