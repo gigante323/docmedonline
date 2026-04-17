@@ -32,49 +32,32 @@ const ValidarAtestado = () => {
     setCpfError("");
     setNotFound(false);
 
-    // Search by CPF, get the most recent completed order
-    const { data, error: err } = await supabase
+    // Build all possible CPF formats to match what's stored in DB
+    const formattedCpf = `${digits.slice(0,3)}.${digits.slice(3,6)}.${digits.slice(6,9)}-${digits.slice(9)}`;
+
+    const { data: results, error: err } = await supabase
       .from("orders")
       .select("id, nome_completo, cpf, data_nascimento, data_inicio, dias_afastamento, doenca, tipo_atestado, unidade_nome, unidade_endereco, cidade, estado, created_at, status")
-      .eq("cpf", digits)
+      .or(`cpf.eq.${digits},cpf.eq.${formattedCpf}`)
       .order("created_at", { ascending: false })
-      .limit(1)
-      .single();
+      .limit(1);
 
-    if (err || !data) {
-      // Try with formatted CPF
-      const formattedCpf = `${digits.slice(0,3)}.${digits.slice(3,6)}.${digits.slice(6,9)}-${digits.slice(9)}`;
-      const { data: data2, error: err2 } = await supabase
-        .from("orders")
-        .select("id, nome_completo, cpf, data_nascimento, data_inicio, dias_afastamento, doenca, tipo_atestado, unidade_nome, unidade_endereco, cidade, estado, created_at, status")
-        .eq("cpf", formattedCpf)
-        .order("created_at", { ascending: false })
-        .limit(1)
-        .single();
-
-      if (err2 || !data2) {
-        setNotFound(true);
-        setLoading(false);
-        return;
-      }
-      setOrder(data2);
-      const { data: drData } = await supabase
-        .from("doctors")
-        .select("nome, crm")
-        .eq("estado", data2.estado)
-        .limit(1)
-        .single();
-      if (drData) setDoctor(drData);
-    } else {
-      setOrder(data);
-      const { data: drData } = await supabase
-        .from("doctors")
-        .select("nome, crm")
-        .eq("estado", data.estado)
-        .limit(1)
-        .single();
-      if (drData) setDoctor(drData);
+    if (err || !results || results.length === 0) {
+      setNotFound(true);
+      setLoading(false);
+      return;
     }
+
+    const found = results[0];
+    setOrder(found);
+
+    const { data: drData } = await supabase
+      .from("doctors")
+      .select("nome, crm")
+      .eq("estado", found.estado)
+      .limit(1)
+      .maybeSingle();
+    if (drData) setDoctor(drData);
 
     setVerified(true);
     setLoading(false);
