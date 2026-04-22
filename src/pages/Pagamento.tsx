@@ -297,16 +297,14 @@ const Pagamento = () => {
 
             <div className="flex justify-center mb-6">
               <div className="bg-white p-4 rounded-xl inline-block">
-                {freepayLoading ? (
+                {pixLoading ? (
                   <div className="w-56 h-56 flex items-center justify-center">
                     <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
                   </div>
-                ) : freepayError ? (
+                ) : pixError ? (
                   <div className="w-56 h-56 flex items-center justify-center text-center">
-                    <p className="text-destructive text-sm">{freepayError}</p>
+                    <p className="text-destructive text-sm">{pixError}</p>
                   </div>
-                ) : pixQrCodeBase64 ? (
-                  <img src={pixQrCodeBase64.startsWith("data:") ? pixQrCodeBase64 : `data:image/png;base64,${pixQrCodeBase64}`} alt="QR Code PIX" className="w-56 h-56" />
                 ) : pixCopyPaste ? (
                   <QRCodeSVG value={pixCopyPaste} size={224} level="M" includeMargin={false} />
                 ) : (
