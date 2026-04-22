@@ -477,7 +477,7 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const { orderId } = await req.json();
+    const { orderId, keepStatus } = await req.json();
 
     if (!orderId) {
       return new Response(
@@ -533,9 +533,13 @@ Deno.serve(async (req: Request) => {
       .from("certificates")
       .getPublicUrl(fileName);
 
+    const updatePayload: Record<string, unknown> = { pdf_url: urlData.publicUrl };
+    if (!keepStatus) {
+      updatePayload.status = "completed";
+    }
     await supabase
       .from("orders")
-      .update({ pdf_url: urlData.publicUrl, status: "completed" })
+      .update(updatePayload)
       .eq("id", orderId);
 
     // Notify Utmify (silent – don't block certificate delivery)
