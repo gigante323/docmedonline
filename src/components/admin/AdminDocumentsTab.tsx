@@ -97,10 +97,10 @@ const AdminDocumentsTab = () => {
       toast({ title: "Dados atualizados! Regenerando PDF..." });
       setEditDialog(false);
       
-      // Auto-regenerate PDF after saving
+      // Auto-regenerate PDF after saving (preserve current status)
       setRegenerating(editOrder.id);
       const { error } = await supabase.functions.invoke("generate-certificate", {
-        body: { orderId: editOrder.id },
+        body: { orderId: editOrder.id, keepStatus: true },
       });
       if (error) throw error;
       toast({ title: "PDF regenerado com sucesso!" });
@@ -117,7 +117,7 @@ const AdminDocumentsTab = () => {
     setRegenerating(orderId);
     try {
       const { error } = await supabase.functions.invoke("generate-certificate", {
-        body: { orderId },
+        body: { orderId, keepStatus: true },
       });
       if (error) throw error;
       toast({ title: "PDF regenerado com sucesso!" });
