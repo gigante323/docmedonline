@@ -5,6 +5,7 @@ import { QRCodeSVG } from "qrcode.react";
 import pixLogo from "@/assets/pix.svg";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { generatePixPayload } from "@/lib/pix-payload";
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
@@ -25,11 +26,10 @@ const Pagamento = () => {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [polling, setPolling] = useState(true);
 
-  // FreePay state
-  const [freepayLoading, setFreepayLoading] = useState(true);
-  const [freepayError, setFreepayError] = useState("");
+  // PIX state (estático, gerado localmente a partir das configurações)
+  const [pixLoading, setPixLoading] = useState(true);
+  const [pixError, setPixError] = useState("");
   const [pixCopyPaste, setPixCopyPaste] = useState("");
-  const [pixQrCodeBase64, setPixQrCodeBase64] = useState("");
 
   // Receipt upload state
   const [receiptUploading, setReceiptUploading] = useState(false);
@@ -41,51 +41,49 @@ const Pagamento = () => {
   const [analyzingReceipt, setAnalyzingReceipt] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Call FreePay create-payment on mount
+  // Build static PIX payload from app_settings
   useEffect(() => {
-    if (!orderId) {
-      setFreepayLoading(false);
-      return;
-    }
-
-    const createPayment = async () => {
+    const buildPix = async () => {
       try {
-        setFreepayLoading(true);
-        setFreepayError("");
+        setPixLoading(true);
+        setPixError("");
 
-        const { data, error } = await supabase.functions.invoke("create-payment", {
-          body: { orderId },
-        });
+        const { data: settings, error } = await supabase
+          .from("app_settings")
+          .select("key, value")
+          .in("key", ["pix_key", "merchant_name", "merchant_city"]);
 
-        if (error) {
-          console.error("FreePay error:", error);
-          setFreepayError("Erro ao gerar pagamento. Tente recarregar a página.");
+        if (error) throw error;
+
+        const map = Object.fromEntries((settings || []).map((s: any) => [s.key, s.value]));
+        const pixKey = map.pix_key;
+        const merchantName = map.merchant_name || "DOCMED ONLINE";
+        const merchantCity = map.merchant_city || "SAO PAULO";
+
+        if (!pixKey) {
+          setPixError("Chave PIX não configurada. Contate o suporte.");
           return;
         }
 
-        console.log("FreePay response:", data);
+        const amount = parseFloat(String(valor).replace(",", "."));
+        const payload = generatePixPayload({
+          pixKey,
+          merchantName,
+          merchantCity,
+          amount: Number.isFinite(amount) ? amount : undefined,
+        });
 
-        // Extract PIX data from FreePay response (structure: data.data.pix.qr_code)
-        const innerData = data?.data || data;
-        const pixData = innerData?.pix || innerData?.transaction?.pix;
-        const qrCodeEmv = pixData?.qr_code || pixData?.qrcode || pixData?.copy_and_paste || pixData?.emv || "";
-
-        if (qrCodeEmv) {
-          setPixCopyPaste(qrCodeEmv);
-        } else {
-          console.warn("Could not extract PIX data from FreePay response:", data);
-          setFreepayError("Dados do PIX não encontrados na resposta do gateway.");
-        }
+        setPixCopyPaste(payload);
       } catch (err) {
-        console.error("Error creating payment:", err);
-        setFreepayError("Erro ao conectar com o gateway de pagamento.");
+        console.error("Error building PIX payload:", err);
+        setPixError("Erro ao gerar o código PIX. Recarregue a página.");
       } finally {
-        setFreepayLoading(false);
+        setPixLoading(false);
       }
     };
 
-    createPayment();
-  }, [orderId]);
+    buildPix();
+  }, [valor]);
 
   const vencimento = useMemo(() => {
     const now = new Date();
