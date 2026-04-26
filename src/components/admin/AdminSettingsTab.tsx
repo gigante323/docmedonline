@@ -9,6 +9,7 @@ const AdminSettingsTab = () => {
   const [merchantCity, setMerchantCity] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [logoPreview, setLogoPreview] = useState("");
+  const [bodyTemplate, setBodyTemplate] = useState("");
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
