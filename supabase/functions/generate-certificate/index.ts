@@ -475,7 +475,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   }
 
   // CID disclaimer - centered
-  const cidDisclaimer = removeAccents("A exibicao do CID no atestado medico foi solicitada pelo paciente (ou representante legal), conforme Art. 5o CFM 1658/02.");
+  const cidDisclaimer = removeAccents("A exibição do CID no atestado médico foi solicitada pelo paciente (ou representante legal), conforme Art. 5º CFM 1658/02.");
   const cidW = helvetica.widthOfTextAtSize(cidDisclaimer, 6);
   page.drawText(cidDisclaimer, {
     x: (width - cidW) / 2, y: footerBaseY - 33, size: 6, font: helvetica, color: labelGray,
