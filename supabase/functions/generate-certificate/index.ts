@@ -367,9 +367,9 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   curY -= 50;
 
   // =============================================
-  // TITLE: "Atestado Medico" (centered, large bold)
+  // TITLE: "Atestado Médico" (centered, large bold)
   // =============================================
-  const title = removeAccents("Atestado Medico");
+  const title = removeAccents("Atestado Médico");
   const titleSize = 22;
   const titleW = helveticaBold.widthOfTextAtSize(title, titleSize);
   page.drawText(title, {
