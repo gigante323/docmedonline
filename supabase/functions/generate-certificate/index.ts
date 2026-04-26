@@ -69,20 +69,28 @@ async function fetchImage(url: string): Promise<Uint8Array> {
 }
 
 function wrapText(text: string, font: any, fontSize: number, maxWidth: number): string[] {
-  const words = text.split(" ");
+  // Normalize line breaks and split on explicit newlines first, then wrap each paragraph.
+  const paragraphs = String(text).replace(/\r\n?/g, "\n").split("\n");
   const lines: string[] = [];
-  let currentLine = "";
-  for (const word of words) {
-    const test = currentLine ? `${currentLine} ${word}` : word;
-    const width = font.widthOfTextAtSize(removeAccents(test), fontSize);
-    if (width > maxWidth && currentLine) {
-      lines.push(currentLine);
-      currentLine = word;
-    } else {
-      currentLine = test;
+  for (const paragraph of paragraphs) {
+    if (paragraph.trim() === "") {
+      lines.push("");
+      continue;
     }
+    const words = paragraph.split(/\s+/);
+    let currentLine = "";
+    for (const word of words) {
+      const test = currentLine ? `${currentLine} ${word}` : word;
+      const width = font.widthOfTextAtSize(removeAccents(test), fontSize);
+      if (width > maxWidth && currentLine) {
+        lines.push(currentLine);
+        currentLine = word;
+      } else {
+        currentLine = test;
+      }
+    }
+    if (currentLine) lines.push(currentLine);
   }
-  if (currentLine) lines.push(currentLine);
   return lines;
 }
 
