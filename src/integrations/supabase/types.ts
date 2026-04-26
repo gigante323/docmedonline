@@ -93,6 +93,7 @@ export type Database = {
         Row: {
           bairro: string
           cep: string
+          certificate_body: string | null
           cidade: string
           complemento: string | null
           cpf: string
@@ -123,6 +124,7 @@ export type Database = {
         Insert: {
           bairro: string
           cep: string
+          certificate_body?: string | null
           cidade: string
           complemento?: string | null
           cpf: string
@@ -153,6 +155,7 @@ export type Database = {
         Update: {
           bairro?: string
           cep?: string
+          certificate_body?: string | null
           cidade?: string
           complemento?: string | null
           cpf?: string
