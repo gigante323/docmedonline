@@ -322,7 +322,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   page.drawText("Nascimento:", {
     x: col2, y: curY, size: 8, font: helveticaBold, color: labelGray,
   });
-  page.drawText(removeAccents("Emissao:"), {
+  page.drawText(removeAccents("Emissão:"), {
     x: col3, y: curY, size: 8, font: helveticaBold, color: labelGray,
   });
   curY -= 14;
