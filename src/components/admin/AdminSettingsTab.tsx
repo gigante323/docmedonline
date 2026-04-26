@@ -28,7 +28,7 @@ const AdminSettingsTab = () => {
         if (row.key === "pix_key") setPixKey(row.value);
         if (row.key === "merchant_name") setMerchantName(row.value);
         if (row.key === "merchant_city") setMerchantCity(row.value);
-        if (row.key === "certificate_body_template") setBodyTemplate(row.value);
+        
         if (row.key === "certificate_logo_url") {
           setLogoUrl(row.value);
           setLogoPreview(row.value);
