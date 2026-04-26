@@ -54,8 +54,12 @@ const cidMap: Record<string, string> = {
 const STORAGE_BASE = "https://qiojrnqmvutuwxlnjgje.supabase.co/storage/v1/object/public/certificates";
 const VALIDATION_BASE = "https://docmedonline.lovable.app/validar";
 
+// WinAnsi (cp1252) supports common Portuguese accents (á é í ó ú ã õ â ê ô ç …).
+// We only strip characters that the standard Helvetica encoding cannot render,
+// so palavras como "Médico", "Emissão", "Endereço" mantêm seus acentos no PDF.
+const WIN_ANSI_SAFE = /[^\x00-\x7F\u00A0-\u00FF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018\u2019\u201A\u201C\u201D\u201E\u2020\u2021\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]/g;
 function removeAccents(str: string): string {
-  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return str.normalize("NFC").replace(WIN_ANSI_SAFE, "");
 }
 
 async function fetchImage(url: string): Promise<Uint8Array> {
