@@ -110,17 +110,24 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
 
   // Check for per-order custom logo first, then global setting, then default
   let headerLogoUrl = `${STORAGE_BASE}/logo_header.png`;
+  let bodyTemplate = "Esteve sob cuidados profissionais no dia {data} e Devera permanecer em repouso a partir de hoje ({data}) por {dias} dia(s).";
   const orderLogoUrl = order.custom_logo_url as string | null;
   if (orderLogoUrl) {
     headerLogoUrl = orderLogoUrl.split("?")[0];
-  } else {
-    const { data: logoSetting } = await supabase
-      .from("app_settings")
-      .select("value")
-      .eq("key", "certificate_logo_url")
-      .single();
-    if (logoSetting?.value) {
-      headerLogoUrl = logoSetting.value.split("?")[0];
+  }
+
+  const { data: settingsRows } = await supabase
+    .from("app_settings")
+    .select("key, value")
+    .in("key", ["certificate_logo_url", "certificate_body_template"]);
+  if (settingsRows) {
+    for (const row of settingsRows as Array<{ key: string; value: string }>) {
+      if (row.key === "certificate_logo_url" && !orderLogoUrl && row.value) {
+        headerLogoUrl = row.value.split("?")[0];
+      }
+      if (row.key === "certificate_body_template" && row.value) {
+        bodyTemplate = row.value;
+      }
     }
   }
 
@@ -382,7 +389,9 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   // BODY TEXT
   // =============================================
   const bodyText = removeAccents(
-    `Esteve sob cuidados profissionais no dia ${dataInicio} e Devera permanecer em repouso a partir de hoje (${dataInicio}) por ${diasAfastamento} dia(s).`
+    bodyTemplate
+      .replace(/\{data\}/g, dataInicio)
+      .replace(/\{dias\}/g, String(diasAfastamento))
   );
   const bodyLines = wrapText(bodyText, helvetica, 10.5, cW);
   for (const line of bodyLines) {
