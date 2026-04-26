@@ -552,7 +552,8 @@ Deno.serve(async (req: Request) => {
       .from("certificates")
       .getPublicUrl(fileName);
 
-    const updatePayload: Record<string, unknown> = { pdf_url: urlData.publicUrl };
+    const cacheBustedUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+    const updatePayload: Record<string, unknown> = { pdf_url: cacheBustedUrl };
     if (!keepStatus) {
       updatePayload.status = "completed";
     }
