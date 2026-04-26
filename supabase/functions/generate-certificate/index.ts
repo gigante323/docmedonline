@@ -135,6 +135,12 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
     }
   }
 
+  // Per-order custom body text overrides global template
+  const orderBody = order.certificate_body as string | null;
+  if (orderBody && orderBody.trim()) {
+    bodyTemplate = orderBody;
+  }
+
   const [headerLogoBytes, icpLogoBytes, qrCodeBytes] = await Promise.all([
     fetchImage(headerLogoUrl),
     fetchImage(`${STORAGE_BASE}/icp_brasil.png`),
@@ -546,7 +552,8 @@ Deno.serve(async (req: Request) => {
       .from("certificates")
       .getPublicUrl(fileName);
 
-    const updatePayload: Record<string, unknown> = { pdf_url: urlData.publicUrl };
+    const cacheBustedUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+    const updatePayload: Record<string, unknown> = { pdf_url: cacheBustedUrl };
     if (!keepStatus) {
       updatePayload.status = "completed";
     }

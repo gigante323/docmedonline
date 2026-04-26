@@ -69,7 +69,8 @@ const AdminDocumentsTab = () => {
       rua: order.rua,
       numero: order.numero,
       complemento: order.complemento,
-    });
+      certificate_body: (order as any).certificate_body ?? "",
+    } as any);
     setEditDialog(true);
   };
 
@@ -287,6 +288,24 @@ const AdminDocumentsTab = () => {
                 />
               </div>
             ))}
+          </div>
+
+          {/* Texto do corpo do atestado (por documento) */}
+          <div className="mt-4">
+            <label className="text-sm font-medium text-foreground mb-1 block">
+              Texto do Atestado (Corpo)
+            </label>
+            <p className="text-xs text-muted-foreground mb-2">
+              Use <code className="px-1 bg-muted rounded">{"{data}"}</code> para a data de início e{" "}
+              <code className="px-1 bg-muted rounded">{"{dias}"}</code> para os dias. Se vazio, usa o texto padrão.
+            </p>
+            <textarea
+              value={(formData as any).certificate_body ?? ""}
+              onChange={(e) => updateField("certificate_body", e.target.value)}
+              rows={4}
+              placeholder="Esteve sob cuidados profissionais no dia {data} e deverá permanecer em repouso a partir de hoje ({data}) por {dias} dia(s)."
+              className="w-full px-3 py-2 rounded-lg border border-input bg-background text-foreground text-sm font-mono resize-y"
+            />
           </div>
 
           <div className="flex justify-end gap-3 mt-6">

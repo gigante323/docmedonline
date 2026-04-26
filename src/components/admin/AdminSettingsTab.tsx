@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Save, Loader2, Key, ImageIcon, Upload, FileText } from "lucide-react";
+import { Settings, Save, Loader2, Key, ImageIcon, Upload } from "lucide-react";
 
 const AdminSettingsTab = () => {
   const [pixKey, setPixKey] = useState("");
@@ -9,7 +9,7 @@ const AdminSettingsTab = () => {
   const [merchantCity, setMerchantCity] = useState("");
   const [logoUrl, setLogoUrl] = useState("");
   const [logoPreview, setLogoPreview] = useState("");
-  const [bodyTemplate, setBodyTemplate] = useState("");
+  
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -21,14 +21,14 @@ const AdminSettingsTab = () => {
     const { data } = await supabase
       .from("app_settings")
       .select("key, value")
-      .in("key", ["pix_key", "merchant_name", "merchant_city", "certificate_logo_url", "certificate_body_template"]);
+      .in("key", ["pix_key", "merchant_name", "merchant_city", "certificate_logo_url"]);
 
     if (data) {
       (data as any[]).forEach((row: any) => {
         if (row.key === "pix_key") setPixKey(row.value);
         if (row.key === "merchant_name") setMerchantName(row.value);
         if (row.key === "merchant_city") setMerchantCity(row.value);
-        if (row.key === "certificate_body_template") setBodyTemplate(row.value);
+        
         if (row.key === "certificate_logo_url") {
           setLogoUrl(row.value);
           setLogoPreview(row.value);
@@ -91,7 +91,6 @@ const AdminSettingsTab = () => {
         { key: "pix_key", value: pixKey },
         { key: "merchant_name", value: merchantName },
         { key: "merchant_city", value: merchantCity },
-        { key: "certificate_body_template", value: bodyTemplate },
       ];
 
       for (const u of updates) {
@@ -210,25 +209,6 @@ const AdminSettingsTab = () => {
               />
             </div>
           </div>
-        </div>
-
-        {/* Certificate Body Template */}
-        <div className="border border-border rounded-xl p-6">
-          <div className="flex items-center gap-2 mb-4">
-            <FileText className="w-5 h-5 text-primary" />
-            <h3 className="font-bold text-foreground">Texto do Atestado (Corpo)</h3>
-          </div>
-          <p className="text-xs text-muted-foreground mb-3">
-            Use os marcadores <code className="px-1 bg-muted rounded">{"{data}"}</code> para a data de início e{" "}
-            <code className="px-1 bg-muted rounded">{"{dias}"}</code> para os dias de afastamento. Eles serão substituídos automaticamente em cada atestado.
-          </p>
-          <textarea
-            value={bodyTemplate}
-            onChange={(e) => setBodyTemplate(e.target.value)}
-            rows={4}
-            placeholder="Esteve sob cuidados profissionais no dia {data} e deverá permanecer em repouso a partir de hoje ({data}) por {dias} dia(s)."
-            className="w-full px-3 py-2.5 rounded-lg border border-input bg-background text-foreground text-sm font-mono resize-y"
-          />
         </div>
 
         {/* Save Button */}
