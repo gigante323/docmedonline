@@ -91,10 +91,13 @@ const AdminSettingsTab = () => {
         { key: "pix_key", value: pixKey },
         { key: "merchant_name", value: merchantName },
         { key: "merchant_city", value: merchantCity },
+        { key: "certificate_body_template", value: bodyTemplate },
       ];
 
       for (const u of updates) {
-        await supabase.from("app_settings").update({ value: u.value, updated_at: new Date().toISOString() }).eq("key", u.key);
+        await supabase
+          .from("app_settings")
+          .upsert({ key: u.key, value: u.value, updated_at: new Date().toISOString() }, { onConflict: "key" });
       }
 
       toast({ title: "Configurações salvas!", description: "A chave PIX foi atualizada com sucesso." });
