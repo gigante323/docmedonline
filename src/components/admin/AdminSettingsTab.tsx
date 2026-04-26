@@ -91,7 +91,6 @@ const AdminSettingsTab = () => {
         { key: "pix_key", value: pixKey },
         { key: "merchant_name", value: merchantName },
         { key: "merchant_city", value: merchantCity },
-        { key: "certificate_body_template", value: bodyTemplate },
       ];
 
       for (const u of updates) {
