@@ -54,8 +54,12 @@ const cidMap: Record<string, string> = {
 const STORAGE_BASE = "https://qiojrnqmvutuwxlnjgje.supabase.co/storage/v1/object/public/certificates";
 const VALIDATION_BASE = "https://docmedonline.lovable.app/validar";
 
+// WinAnsi (cp1252) supports common Portuguese accents (á é í ó ú ã õ â ê ô ç …).
+// We only strip characters that the standard Helvetica encoding cannot render,
+// so palavras como "Médico", "Emissão", "Endereço" mantêm seus acentos no PDF.
+const WIN_ANSI_SAFE = /[^\x00-\x7F\u00A0-\u00FF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013\u2014\u2018\u2019\u201A\u201C\u201D\u201E\u2020\u2021\u2022\u2026\u2030\u2039\u203A\u20AC\u2122]/g;
 function removeAccents(str: string): string {
-  return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+  return str.normalize("NFC").replace(WIN_ANSI_SAFE, "");
 }
 
 async function fetchImage(url: string): Promise<Uint8Array> {
@@ -110,7 +114,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
 
   // Check for per-order custom logo first, then global setting, then default
   let headerLogoUrl = `${STORAGE_BASE}/logo_header.png`;
-  let bodyTemplate = "Esteve sob cuidados profissionais no dia {data} e Devera permanecer em repouso a partir de hoje ({data}) por {dias} dia(s).";
+  let bodyTemplate = "Esteve sob cuidados profissionais no dia {data} e deverá permanecer em repouso a partir de hoje ({data}) por {dias} dia(s).";
   const orderLogoUrl = order.custom_logo_url as string | null;
   if (orderLogoUrl) {
     headerLogoUrl = orderLogoUrl.split("?")[0];
@@ -318,7 +322,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   page.drawText("Nascimento:", {
     x: col2, y: curY, size: 8, font: helveticaBold, color: labelGray,
   });
-  page.drawText(removeAccents("Emissao:"), {
+  page.drawText(removeAccents("Emissão:"), {
     x: col3, y: curY, size: 8, font: helveticaBold, color: labelGray,
   });
   curY -= 14;
@@ -336,7 +340,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   curY -= 18;
 
   // Endereço label
-  page.drawText(removeAccents("Endereco:"), {
+  page.drawText(removeAccents("Endereço:"), {
     x: col1, y: curY, size: 8, font: helveticaBold, color: labelGray,
   });
   curY -= 14;
@@ -363,9 +367,9 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   curY -= 50;
 
   // =============================================
-  // TITLE: "Atestado Medico" (centered, large bold)
+  // TITLE: "Atestado Médico" (centered, large bold)
   // =============================================
-  const title = removeAccents("Atestado Medico");
+  const title = removeAccents("Atestado Médico");
   const titleSize = 22;
   const titleW = helveticaBold.widthOfTextAtSize(title, titleSize);
   page.drawText(title, {
@@ -433,7 +437,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
 
   // ICP text to the right of the logo
   const icpTextX = icpBlockX + icpW + icpGap;
-  const icpText = removeAccents("ESTE DOCUMENTO FOI ASSINADO DIGITALMENTE COM CERTIFICADO DIGITAL PADRAO ICP-BRASIL AMPARADO PELA MEDIDA PROVISORIA 2200-2/2001");
+  const icpText = removeAccents("ESTE DOCUMENTO FOI ASSINADO DIGITALMENTE COM CERTIFICADO DIGITAL PADRÃO ICP-BRASIL AMPARADO PELA MEDIDA PROVISÓRIA 2200-2/2001");
   const icpLines = wrapText(icpText, helveticaBold, 6.5, icpTextMaxW);
   let icpTextY = icpY + icpTargetH - 6;
   for (const line of icpLines) {
@@ -471,7 +475,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   }
 
   // CID disclaimer - centered
-  const cidDisclaimer = removeAccents("A exibicao do CID no atestado medico foi solicitada pelo paciente (ou representante legal), conforme Art. 5o CFM 1658/02.");
+  const cidDisclaimer = removeAccents("A exibição do CID no atestado médico foi solicitada pelo paciente (ou representante legal), conforme Art. 5º CFM 1658/02.");
   const cidW = helvetica.widthOfTextAtSize(cidDisclaimer, 6);
   page.drawText(cidDisclaimer, {
     x: (width - cidW) / 2, y: footerBaseY - 33, size: 6, font: helvetica, color: labelGray,
