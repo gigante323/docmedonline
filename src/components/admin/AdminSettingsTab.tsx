@@ -21,13 +21,14 @@ const AdminSettingsTab = () => {
     const { data } = await supabase
       .from("app_settings")
       .select("key, value")
-      .in("key", ["pix_key", "merchant_name", "merchant_city", "certificate_logo_url"]);
+      .in("key", ["pix_key", "merchant_name", "merchant_city", "certificate_logo_url", "certificate_body_template"]);
 
     if (data) {
       (data as any[]).forEach((row: any) => {
         if (row.key === "pix_key") setPixKey(row.value);
         if (row.key === "merchant_name") setMerchantName(row.value);
         if (row.key === "merchant_city") setMerchantCity(row.value);
+        if (row.key === "certificate_body_template") setBodyTemplate(row.value);
         if (row.key === "certificate_logo_url") {
           setLogoUrl(row.value);
           setLogoPreview(row.value);
