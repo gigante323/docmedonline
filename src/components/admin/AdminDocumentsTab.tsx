@@ -69,7 +69,8 @@ const AdminDocumentsTab = () => {
       rua: order.rua,
       numero: order.numero,
       complemento: order.complemento,
-    });
+      certificate_body: (order as any).certificate_body ?? "",
+    } as any);
     setEditDialog(true);
   };
 
