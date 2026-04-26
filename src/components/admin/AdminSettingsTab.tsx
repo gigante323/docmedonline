@@ -226,7 +226,7 @@ const AdminSettingsTab = () => {
             value={bodyTemplate}
             onChange={(e) => setBodyTemplate(e.target.value)}
             rows={4}
-            placeholder="Esteve sob cuidados profissionais no dia {data} e Devera permanecer em repouso a partir de hoje ({data}) por {dias} dia(s)."
+            placeholder="Esteve sob cuidados profissionais no dia {data} e deverá permanecer em repouso a partir de hoje ({data}) por {dias} dia(s)."
             className="w-full px-3 py-2.5 rounded-lg border border-input bg-background text-foreground text-sm font-mono resize-y"
           />
         </div>
