@@ -21,7 +21,7 @@ const AdminSettingsTab = () => {
     const { data } = await supabase
       .from("app_settings")
       .select("key, value")
-      .in("key", ["pix_key", "merchant_name", "merchant_city", "certificate_logo_url", "certificate_body_template"]);
+      .in("key", ["pix_key", "merchant_name", "merchant_city", "certificate_logo_url"]);
 
     if (data) {
       (data as any[]).forEach((row: any) => {
