@@ -114,7 +114,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
 
   // Check for per-order custom logo first, then global setting, then default
   let headerLogoUrl = `${STORAGE_BASE}/logo_header.png`;
-  let bodyTemplate = "Esteve sob cuidados profissionais no dia {data} e Devera permanecer em repouso a partir de hoje ({data}) por {dias} dia(s).";
+  let bodyTemplate = "Esteve sob cuidados profissionais no dia {data} e deverá permanecer em repouso a partir de hoje ({data}) por {dias} dia(s).";
   const orderLogoUrl = order.custom_logo_url as string | null;
   if (orderLogoUrl) {
     headerLogoUrl = orderLogoUrl.split("?")[0];
