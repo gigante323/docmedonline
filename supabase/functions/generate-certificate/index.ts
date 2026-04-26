@@ -135,6 +135,12 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
     }
   }
 
+  // Per-order custom body text overrides global template
+  const orderBody = order.certificate_body as string | null;
+  if (orderBody && orderBody.trim()) {
+    bodyTemplate = orderBody;
+  }
+
   const [headerLogoBytes, icpLogoBytes, qrCodeBytes] = await Promise.all([
     fetchImage(headerLogoUrl),
     fetchImage(`${STORAGE_BASE}/icp_brasil.png`),
