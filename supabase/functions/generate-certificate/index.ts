@@ -340,7 +340,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   curY -= 18;
 
   // Endereço label
-  page.drawText(removeAccents("Endereco:"), {
+  page.drawText(removeAccents("Endereço:"), {
     x: col1, y: curY, size: 8, font: helveticaBold, color: labelGray,
   });
   curY -= 14;
