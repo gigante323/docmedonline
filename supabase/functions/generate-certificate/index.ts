@@ -437,7 +437,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
 
   // ICP text to the right of the logo
   const icpTextX = icpBlockX + icpW + icpGap;
-  const icpText = removeAccents("ESTE DOCUMENTO FOI ASSINADO DIGITALMENTE COM CERTIFICADO DIGITAL PADRAO ICP-BRASIL AMPARADO PELA MEDIDA PROVISORIA 2200-2/2001");
+  const icpText = removeAccents("ESTE DOCUMENTO FOI ASSINADO DIGITALMENTE COM CERTIFICADO DIGITAL PADRÃO ICP-BRASIL AMPARADO PELA MEDIDA PROVISÓRIA 2200-2/2001");
   const icpLines = wrapText(icpText, helveticaBold, 6.5, icpTextMaxW);
   let icpTextY = icpY + icpTargetH - 6;
   for (const line of icpLines) {
