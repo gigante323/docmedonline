@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
-import { Settings, Save, Loader2, Key, ImageIcon, Upload } from "lucide-react";
+import { Settings, Save, Loader2, Key, ImageIcon, Upload, FileText } from "lucide-react";
 
 const AdminSettingsTab = () => {
   const [pixKey, setPixKey] = useState("");
