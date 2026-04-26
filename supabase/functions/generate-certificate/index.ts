@@ -389,7 +389,9 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   // BODY TEXT
   // =============================================
   const bodyText = removeAccents(
-    `Esteve sob cuidados profissionais no dia ${dataInicio} e Devera permanecer em repouso a partir de hoje (${dataInicio}) por ${diasAfastamento} dia(s).`
+    bodyTemplate
+      .replace(/\{data\}/g, dataInicio)
+      .replace(/\{dias\}/g, String(diasAfastamento))
   );
   const bodyLines = wrapText(bodyText, helvetica, 10.5, cW);
   for (const line of bodyLines) {
