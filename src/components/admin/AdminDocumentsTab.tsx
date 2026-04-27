@@ -131,7 +131,33 @@ const AdminDocumentsTab = () => {
     }
   };
 
-  const updateField = (field: string, value: string | number | null) => {
+  const handleDownloadRecord = async (orderId: string) => {
+    setDownloadingRecord(orderId);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-medical-record", {
+        body: { orderId },
+      });
+      if (error) throw error;
+      const { pdfBase64, fileName } = data as { pdfBase64: string; fileName: string };
+      const binary = atob(pdfBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName || `prontuario_${orderId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast({ title: "Prontuário baixado!" });
+    } catch {
+      toast({ title: "Erro ao gerar prontuário", variant: "destructive" });
+    } finally {
+      setDownloadingRecord(null);
+    }
+  };
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
