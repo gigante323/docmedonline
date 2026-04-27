@@ -7,7 +7,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
-import { Download, Edit, Loader2, RefreshCw, FileText, Plus } from "lucide-react";
+import { Download, Edit, Loader2, RefreshCw, FileText, Plus, ClipboardList } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Order = Tables<"orders">;
