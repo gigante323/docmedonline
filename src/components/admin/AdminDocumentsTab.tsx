@@ -263,6 +263,18 @@ const AdminDocumentsTab = () => {
                             <FileText className="w-4 h-4" />
                           )}
                         </button>
+                        <button
+                          onClick={() => handleDownloadRecord(order.id)}
+                          disabled={downloadingRecord === order.id}
+                          className="p-1.5 rounded-md bg-amber-100 text-amber-700 hover:bg-amber-200 transition-colors disabled:opacity-50"
+                          title="Baixar prontuário médico"
+                        >
+                          {downloadingRecord === order.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <ClipboardList className="w-4 h-4" />
+                          )}
+                        </button>
                       </div>
                     </TableCell>
                   </TableRow>
