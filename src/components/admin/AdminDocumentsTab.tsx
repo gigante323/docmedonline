@@ -158,6 +158,8 @@ const AdminDocumentsTab = () => {
       setDownloadingRecord(null);
     }
   };
+
+  const updateField = (field: string, value: string | number | null) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
 
