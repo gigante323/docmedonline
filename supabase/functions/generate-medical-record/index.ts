@@ -265,11 +265,26 @@ async function generatePDF(
   drawField("Data e Hora da Assinatura Eletrônica", emissao);
 
   // ===== Footer assinatura
-  ensureSpace(70);
-  y -= 20;
-  page.drawLine({ start: { x: mL + 100, y }, end: { x: mR - 100, y }, thickness: 0.8, color: dark });
+  ensureSpace(80);
+  y -= 30;
+  // Assinatura (nome do médico em itálico) bem ajustada acima da linha
+  const signatureName = clean(`Dr(a). ${drNome}`);
+  const signatureSize = 13;
+  const signatureW = helvI.widthOfTextAtSize(signatureName, signatureSize);
+  const lineStartX = mL + 100;
+  const lineEndX = mR - 100;
+  const lineCenterX = (lineStartX + lineEndX) / 2;
+  page.drawText(signatureName, {
+    x: lineCenterX - signatureW / 2,
+    y: y + 2,
+    size: signatureSize,
+    font: helvI,
+    color: dark,
+  });
+  y -= 4;
+  page.drawLine({ start: { x: lineStartX, y }, end: { x: lineEndX, y }, thickness: 0.8, color: dark });
   y -= 12;
-  const sig = clean(`Dr(a). ${drNome}  |  ${drCrm}`);
+  const sig = clean(`${drNome}  |  ${drCrm}`);
   const sigW = helvB.widthOfTextAtSize(sig, 9);
   page.drawText(sig, { x: (width - sigW) / 2, y, size: 9, font: helvB, color: dark });
   y -= 12;
