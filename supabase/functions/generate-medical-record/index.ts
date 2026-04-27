@@ -314,7 +314,12 @@ Deno.serve(async (req: Request) => {
       .eq("estado", order.estado).limit(1).single();
 
     const pdfBytes = await generatePDF(order, doctorData);
-    const base64 = btoa(String.fromCharCode(...pdfBytes));
+    let binary = "";
+    const chunk = 0x8000;
+    for (let i = 0; i < pdfBytes.length; i += chunk) {
+      binary += String.fromCharCode(...pdfBytes.subarray(i, i + chunk));
+    }
+    const base64 = btoa(binary);
 
     return new Response(
       JSON.stringify({ pdfBase64: base64, fileName: `prontuario_${order.nome_completo?.replace(/\s+/g, "_") || orderId}.pdf` }),
