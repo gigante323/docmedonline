@@ -20,6 +20,7 @@ const AdminDocumentsTab = () => {
   const [editDialog, setEditDialog] = useState(false);
   const [saving, setSaving] = useState(false);
   const [regenerating, setRegenerating] = useState<string | null>(null);
+  const [downloadingRecord, setDownloadingRecord] = useState<string | null>(null);
   const [formData, setFormData] = useState<Partial<Order>>({});
   const { toast } = useToast();
 
