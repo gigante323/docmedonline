@@ -7,7 +7,7 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
-import { Download, Edit, Loader2, RefreshCw, FileText, Plus } from "lucide-react";
+import { Download, Edit, Loader2, RefreshCw, FileText, Plus, ClipboardList } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Order = Tables<"orders">;
@@ -20,6 +20,7 @@ const AdminDocumentsTab = () => {
   const [editDialog, setEditDialog] = useState(false);
   const [saving, setSaving] = useState(false);
   const [regenerating, setRegenerating] = useState<string | null>(null);
+  const [downloadingRecord, setDownloadingRecord] = useState<string | null>(null);
   const [formData, setFormData] = useState<Partial<Order>>({});
   const { toast } = useToast();
 
@@ -130,6 +131,34 @@ const AdminDocumentsTab = () => {
     }
   };
 
+  const handleDownloadRecord = async (orderId: string) => {
+    setDownloadingRecord(orderId);
+    try {
+      const { data, error } = await supabase.functions.invoke("generate-medical-record", {
+        body: { orderId },
+      });
+      if (error) throw error;
+      const { pdfBase64, fileName } = data as { pdfBase64: string; fileName: string };
+      const binary = atob(pdfBase64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const blob = new Blob([bytes], { type: "application/pdf" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = fileName || `prontuario_${orderId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast({ title: "Prontuário baixado!" });
+    } catch {
+      toast({ title: "Erro ao gerar prontuário", variant: "destructive" });
+    } finally {
+      setDownloadingRecord(null);
+    }
+  };
+
   const updateField = (field: string, value: string | number | null) => {
     setFormData((prev) => ({ ...prev, [field]: value }));
   };
@@ -232,6 +261,18 @@ const AdminDocumentsTab = () => {
                             <Loader2 className="w-4 h-4 animate-spin" />
                           ) : (
                             <FileText className="w-4 h-4" />
+                          )}
+                        </button>
+                        <button
+                          onClick={() => handleDownloadRecord(order.id)}
+                          disabled={downloadingRecord === order.id}
+                          className="p-1.5 rounded-md bg-amber-100 text-amber-700 hover:bg-amber-200 transition-colors disabled:opacity-50"
+                          title="Baixar prontuário médico"
+                        >
+                          {downloadingRecord === order.id ? (
+                            <Loader2 className="w-4 h-4 animate-spin" />
+                          ) : (
+                            <ClipboardList className="w-4 h-4" />
                           )}
                         </button>
                       </div>
