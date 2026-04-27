@@ -180,11 +180,7 @@ async function generatePDF(
   page.drawText(clean("PRONTUÁRIO MÉDICO"), {
     x: mL, y, size: 18, font: helvB, color: primary,
   });
-  y -= 22;
-  page.drawText(clean("Documento de uso interno – Não substitui o atestado médico"), {
-    x: mL, y, size: 8, font: helvI, color: med,
-  });
-  y -= 6;
+  y -= 24;
   page.drawLine({ start: { x: mL, y }, end: { x: mR, y }, thickness: 1.2, color: primary });
   y -= 18;
 
