@@ -70,14 +70,14 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
     fetchOrders();
 
     const channel = supabase
-      .channel('admin-orders')
+      .channel(`admin-orders-${sourceFilter || 'all'}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
         fetchOrders();
       })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, []);
+  }, [sourceFilter]);
 
   const handleApprove = async (order: Order) => {
     setApproving(order.id);
