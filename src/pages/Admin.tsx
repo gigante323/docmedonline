@@ -180,15 +180,15 @@ const Admin = () => {
           </TabsList>
 
           <TabsContent value="dashboard">
-            <AdminDashboardTab />
+            <AdminDashboardTab sourceFilter="main" />
           </TabsContent>
 
           <TabsContent value="orders">
-            <AdminOrdersTab />
+            <AdminOrdersTab sourceFilter="main" />
           </TabsContent>
 
           <TabsContent value="documents">
-            <AdminDocumentsTab />
+            <AdminDocumentsTab sourceFilter="main" />
           </TabsContent>
 
           <TabsContent value="settings">
