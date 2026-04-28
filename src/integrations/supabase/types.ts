@@ -112,6 +112,7 @@ export type Database = {
           pdf_url: string | null
           receipt_url: string | null
           rua: string
+          source: string
           status: string
           telefone: string
           tipo_atestado: string
@@ -143,6 +144,7 @@ export type Database = {
           pdf_url?: string | null
           receipt_url?: string | null
           rua: string
+          source?: string
           status?: string
           telefone: string
           tipo_atestado: string
@@ -174,6 +176,7 @@ export type Database = {
           pdf_url?: string | null
           receipt_url?: string | null
           rua?: string
+          source?: string
           status?: string
           telefone?: string
           tipo_atestado?: string
