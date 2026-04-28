@@ -130,8 +130,8 @@ const AdminVercel = () => {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    sessionStorage.removeItem("admin_vercel_authorized");
     setSession(null);
+    setHasAccess(false);
   };
 
   if (loading) {
@@ -142,13 +142,16 @@ const AdminVercel = () => {
     );
   }
 
-  // Require both Supabase session AND a local "vercel admin" gate
-  const vercelAuthorized =
-    typeof window !== "undefined" &&
-    sessionStorage.getItem("admin_vercel_authorized") === "true";
-
-  if (!session || !vercelAuthorized) {
-    return <AdminVercelLogin onLogin={() => setSession((s: any) => s)} />;
+  if (!session || !hasAccess) {
+    return (
+      <AdminVercelLogin
+        onLogin={async () => {
+          const { data: { session: s } } = await supabase.auth.getSession();
+          setSession(s);
+          await verifyAccess(s);
+        }}
+      />
+    );
   }
 
   return (
