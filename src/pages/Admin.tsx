@@ -61,8 +61,8 @@ const Admin = () => {
   useEffect(() => {
     if (!session) return;
 
-    // Load existing order IDs first
-    supabase.from("orders").select("id").then(({ data }) => {
+    // Load existing order IDs first (apenas main)
+    supabase.from("orders").select("id").eq("source", "main").then(({ data }) => {
       if (data) {
         data.forEach((o) => knownOrderIds.current.add(o.id));
       }
@@ -77,6 +77,7 @@ const Admin = () => {
         (payload) => {
           if (!initialLoadDone.current) return;
           const order = payload.new as any;
+          if (order.source !== "main") return;
           knownOrderIds.current.add(order.id);
           toast.info(`🆕 Novo pedido!`, {
             description: `${order.nome_completo} — R$ ${Number(order.valor).toFixed(2).replace(".", ",")}`,
@@ -91,6 +92,7 @@ const Admin = () => {
           if (!initialLoadDone.current) return;
           const order = payload.new as any;
           const old = payload.old as any;
+          if (order.source !== "main") return;
 
           if (order.status === "paid" && old.status !== "paid") {
             toast.success(`💰 Pagamento confirmado!`, {
@@ -180,15 +182,15 @@ const Admin = () => {
           </TabsList>
 
           <TabsContent value="dashboard">
-            <AdminDashboardTab />
+            <AdminDashboardTab sourceFilter="main" />
           </TabsContent>
 
           <TabsContent value="orders">
-            <AdminOrdersTab />
+            <AdminOrdersTab sourceFilter="main" />
           </TabsContent>
 
           <TabsContent value="documents">
-            <AdminDocumentsTab />
+            <AdminDocumentsTab sourceFilter="main" />
           </TabsContent>
 
           <TabsContent value="settings">
