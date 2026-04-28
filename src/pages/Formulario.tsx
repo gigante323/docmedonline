@@ -423,7 +423,10 @@ const Formulario = () => {
                 const valorDisplay = valorNum.replace(".", ",");
 
                 try {
+                  const host = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
+                  const orderSource = host.includes("vercel") ? "vercel" : "main";
                   const { data, error } = await (supabase.from("orders").insert({
+                    source: orderSource,
                     tipo_atestado: formData.tipoAtestado,
                     doenca: formData.doenca,
                     data_inicio: formData.dataInicio,

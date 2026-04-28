@@ -41,7 +41,11 @@ function computeStats(orders: any[]): Stats {
 const formatCurrency = (value: number) =>
   value.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
 
-const AdminDashboardTab = () => {
+interface AdminDashboardTabProps {
+  sourceFilter?: string;
+}
+
+const AdminDashboardTab = ({ sourceFilter }: AdminDashboardTabProps = {}) => {
   const [allOrders, setAllOrders] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [period, setPeriod] = useState<PeriodKey>("7d");
@@ -51,13 +55,17 @@ const AdminDashboardTab = () => {
 
   const fetchOrders = async () => {
     setLoading(true);
+    let liveQuery = supabase.from("orders").select("id, status, valor, created_at, source").order("created_at", { ascending: false });
+    if (sourceFilter) liveQuery = liveQuery.eq("source", sourceFilter);
     const [liveRes, archivedRes] = await Promise.all([
-      supabase.from("orders").select("id, status, valor, created_at").order("created_at", { ascending: false }),
-      supabase.from("archived_orders").select("original_order_id, status, valor, created_at").order("created_at", { ascending: false }),
+      liveQuery,
+      // archived_orders has no source column; only include when not filtering
+      sourceFilter
+        ? Promise.resolve({ data: [] as any[] })
+        : supabase.from("archived_orders").select("original_order_id, status, valor, created_at").order("created_at", { ascending: false }),
     ]);
     const liveOrders = (liveRes.data || []).map((o: any) => ({ ...o, _source: "live" }));
-    const archivedOrders = (archivedRes.data || []).map((o: any) => ({ id: o.original_order_id, status: o.status, valor: o.valor, created_at: o.created_at, _source: "archived" }));
-    // Deduplicate: if an order exists in both live and archived, keep only the live one
+    const archivedOrders = ((archivedRes as any).data || []).map((o: any) => ({ id: o.original_order_id, status: o.status, valor: o.valor, created_at: o.created_at, _source: "archived" }));
     const liveIds = new Set(liveOrders.map((o: any) => o.id));
     const uniqueArchived = archivedOrders.filter((o: any) => !liveIds.has(o.id));
     setAllOrders([...liveOrders, ...uniqueArchived]);
@@ -67,11 +75,11 @@ const AdminDashboardTab = () => {
   useEffect(() => {
     fetchOrders();
     const channel = supabase
-      .channel("dashboard-orders")
+      .channel(`dashboard-orders-${sourceFilter || 'all'}`)
       .on("postgres_changes", { event: "*", schema: "public", table: "orders" }, () => fetchOrders())
       .subscribe();
     return () => { supabase.removeChannel(channel); };
-  }, []);
+  }, [sourceFilter]);
 
   const filterByRange = (from: Date, to: Date) =>
     allOrders.filter((o) => {

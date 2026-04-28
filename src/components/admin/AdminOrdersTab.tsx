@@ -29,7 +29,11 @@ const statusLabels: Record<string, { label: string; color: string }> = {
   rejected: { label: "Rejeitado", color: "bg-red-100 text-red-800" },
 };
 
-const AdminOrdersTab = () => {
+interface AdminOrdersTabProps {
+  sourceFilter?: string;
+}
+
+const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -47,10 +51,12 @@ const AdminOrdersTab = () => {
 
   const fetchOrders = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    let query = supabase
       .from("orders")
       .select("*")
       .order("created_at", { ascending: false });
+    if (sourceFilter) query = query.eq("source", sourceFilter);
+    const { data, error } = await query;
 
     if (error) {
       toast({ title: "Erro ao carregar pedidos", variant: "destructive" });
@@ -64,14 +70,14 @@ const AdminOrdersTab = () => {
     fetchOrders();
 
     const channel = supabase
-      .channel('admin-orders')
+      .channel(`admin-orders-${sourceFilter || 'all'}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
         fetchOrders();
       })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, []);
+  }, [sourceFilter]);
 
   const handleApprove = async (order: Order) => {
     setApproving(order.id);
