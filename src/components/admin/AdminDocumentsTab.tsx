@@ -12,7 +12,11 @@ import type { Tables } from "@/integrations/supabase/types";
 
 type Order = Tables<"orders">;
 
-const AdminDocumentsTab = () => {
+interface AdminDocumentsTabProps {
+  sourceFilter?: string;
+}
+
+const AdminDocumentsTab = ({ sourceFilter }: AdminDocumentsTabProps = {}) => {
   const [orders, setOrders] = useState<Order[]>([]);
   const [searchTerm, setSearchTerm] = useState("");
   const [loading, setLoading] = useState(true);
@@ -26,10 +30,12 @@ const AdminDocumentsTab = () => {
 
   const fetchOrders = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+    let query = supabase
       .from("orders")
       .select("*")
       .order("created_at", { ascending: false });
+    if (sourceFilter) query = query.eq("source", sourceFilter);
+    const { data, error } = await query;
 
     if (!error) setOrders(data || []);
     setLoading(false);
@@ -39,14 +45,14 @@ const AdminDocumentsTab = () => {
     fetchOrders();
 
     const channel = supabase
-      .channel('admin-documents')
+      .channel(`admin-documents-${sourceFilter || 'all'}`)
       .on('postgres_changes', { event: '*', schema: 'public', table: 'orders' }, () => {
         fetchOrders();
       })
       .subscribe();
 
     return () => { supabase.removeChannel(channel); };
-  }, []);
+  }, [sourceFilter]);
 
   const openEdit = (order: Order) => {
     setEditOrder(order);
