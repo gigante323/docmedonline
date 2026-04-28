@@ -10,15 +10,9 @@ interface AdminVercelLoginProps {
   onLogin: () => void;
 }
 
-// Painel separado: o operador autentica com email/senha do Supabase
-// e em seguida usa um código de acesso específico do painel Vercel.
-// Esse código pode ser ajustado livremente sem afetar o painel principal.
-const VERCEL_ACCESS_CODE = "vercel2026";
-
 const AdminVercelLogin = ({ onLogin }: AdminVercelLoginProps) => {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [accessCode, setAccessCode] = useState("");
   const [loading, setLoading] = useState(false);
   const { toast } = useToast();
 
@@ -26,30 +20,36 @@ const AdminVercelLogin = ({ onLogin }: AdminVercelLoginProps) => {
     e.preventDefault();
     setLoading(true);
 
-    if (accessCode !== VERCEL_ACCESS_CODE) {
+    const { data: signInData, error } = await supabase.auth.signInWithPassword({ email, password });
+
+    if (error || !signInData.user) {
       toast({
-        title: "Código inválido",
-        description: "O código de acesso do painel Vercel está incorreto.",
+        title: "Erro ao entrar",
+        description: "Email ou senha incorretos.",
         variant: "destructive",
       });
       setLoading(false);
       return;
     }
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    // Validação no backend: o usuário precisa ter o papel 'vercel_admin'
+    const { data: hasRole, error: roleError } = await supabase.rpc("has_role", {
+      _user_id: signInData.user.id,
+      _role: "vercel_admin",
+    });
 
-    if (error) {
+    if (roleError || !hasRole) {
+      await supabase.auth.signOut();
       toast({
-        title: "Erro ao entrar",
-        description: "Email ou senha incorretos.",
+        title: "Acesso negado",
+        description: "Sua conta não tem permissão para acessar o painel Vercel.",
         variant: "destructive",
       });
-    } else {
-      sessionStorage.setItem("admin_vercel_authorized", "true");
-      onLogin();
-      // força re-render
-      window.location.reload();
+      setLoading(false);
+      return;
     }
+
+    onLogin();
     setLoading(false);
   };
 
@@ -84,17 +84,6 @@ const AdminVercelLogin = ({ onLogin }: AdminVercelLoginProps) => {
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              required
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="accessCode">Código de acesso Vercel</Label>
-            <Input
-              id="accessCode"
-              type="password"
-              value={accessCode}
-              onChange={(e) => setAccessCode(e.target.value)}
-              placeholder="Código exclusivo do painel Vercel"
               required
             />
           </div>
