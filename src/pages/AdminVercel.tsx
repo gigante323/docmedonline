@@ -24,6 +24,7 @@ const playSaleSound = () => {
 const AdminVercel = () => {
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [hasAccess, setHasAccess] = useState<boolean | null>(null);
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("admin-vercel-dark-mode") === "true";
@@ -40,15 +41,28 @@ const AdminVercel = () => {
     localStorage.setItem("admin-vercel-dark-mode", String(darkMode));
   }, [darkMode]);
 
+  // Verifica papel no backend sempre que a sessão muda
+  const verifyAccess = async (s: any) => {
+    if (!s?.user) {
+      setHasAccess(false);
+      return;
+    }
+    const { data, error } = await supabase.rpc("has_role", {
+      _user_id: s.user.id,
+      _role: "vercel_admin",
+    });
+    setHasAccess(!error && !!data);
+  };
+
   useEffect(() => {
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setLoading(false);
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, s) => {
+      setSession(s);
+      verifyAccess(s).finally(() => setLoading(false));
     });
 
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setSession(session);
-      setLoading(false);
+    supabase.auth.getSession().then(({ data: { session: s } }) => {
+      setSession(s);
+      verifyAccess(s).finally(() => setLoading(false));
     });
 
     return () => subscription.unsubscribe();
