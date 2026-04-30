@@ -150,7 +150,7 @@ const Formulario = () => {
         if (!formData.tipoAtestado) newErrors.tipoAtestado = "Selecione o tipo de atestado";
         break;
       case 2:
-        if (!formData.doenca) newErrors.doenca = "Selecione a doença";
+        if (!formData.doenca) newErrors.doenca = "Selecione ao menos um motivo";
         break;
       case 3:
         if (!formData.dataInicio) newErrors.dataInicio = "Selecione a data de início";
