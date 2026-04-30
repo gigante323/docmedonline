@@ -15,13 +15,7 @@ const tiposAtestado = [
   "Atestado de Piscina",
 ];
 
-const doencas = [
-  "Gripe", "Infecção Viral(Virose)", "Dengue", "Lombalgia(Dor Lombar)", "COVID-19",
-  "Hipertensão", "Diabetes", "Infecção urinária", "Sinusite", "Bronquite",
-  "Asma", "Amigdalite", "Gastrite", "Enxaqueca", "Alergia respiratória",
-  "Conjuntivite", "Otite", "Hepatite A", "Cistite", "Zika vírus",
-  "Chikungunya", "Diarreia infecciosa", "Aptidão para Piscina",
-];
+
 
 const diasOptions = [
   { dias: 1, preco: "R$ 39,90" },
