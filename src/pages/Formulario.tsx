@@ -4,6 +4,7 @@ import modeloAtestadoImg from "@/assets/modelo-atestado.png";
 import { Link, useNavigate } from "react-router-dom";
 import UnidadeMedicaStep from "@/components/form/UnidadeMedicaStep";
 import EnderecoStep from "@/components/form/EnderecoStep";
+import MotivoAfastamentoStep from "@/components/form/MotivoAfastamentoStep";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
