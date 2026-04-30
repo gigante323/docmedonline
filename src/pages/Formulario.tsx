@@ -4,6 +4,7 @@ import modeloAtestadoImg from "@/assets/modelo-atestado.png";
 import { Link, useNavigate } from "react-router-dom";
 import UnidadeMedicaStep from "@/components/form/UnidadeMedicaStep";
 import EnderecoStep from "@/components/form/EnderecoStep";
+import MotivoAfastamentoStep from "@/components/form/MotivoAfastamentoStep";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -14,13 +15,7 @@ const tiposAtestado = [
   "Atestado de Piscina",
 ];
 
-const doencas = [
-  "Gripe", "Infecção Viral(Virose)", "Dengue", "Lombalgia(Dor Lombar)", "COVID-19",
-  "Hipertensão", "Diabetes", "Infecção urinária", "Sinusite", "Bronquite",
-  "Asma", "Amigdalite", "Gastrite", "Enxaqueca", "Alergia respiratória",
-  "Conjuntivite", "Otite", "Hepatite A", "Cistite", "Zika vírus",
-  "Chikungunya", "Diarreia infecciosa", "Aptidão para Piscina",
-];
+
 
 const diasOptions = [
   { dias: 1, preco: "R$ 39,90" },
@@ -149,7 +144,7 @@ const Formulario = () => {
         if (!formData.tipoAtestado) newErrors.tipoAtestado = "Selecione o tipo de atestado";
         break;
       case 2:
-        if (!formData.doenca) newErrors.doenca = "Selecione a doença";
+        if (!formData.doenca) newErrors.doenca = "Selecione ao menos um motivo";
         break;
       case 3:
         if (!formData.dataInicio) newErrors.dataInicio = "Selecione a data de início";
@@ -231,23 +226,18 @@ const Formulario = () => {
             </select>
           </div>
         );
-      case 2:
+      case 2: {
+        const selecionados = formData.doenca
+          ? String(formData.doenca).split(",").map((s: string) => s.trim()).filter(Boolean)
+          : [];
         return (
-          <div>
-            <h2 className="text-2xl font-bold text-foreground mb-4">Doença</h2>
-            <label className="block text-foreground font-medium mb-2">Selecione a doença:</label>
-            <select
-              value={formData.doenca}
-              onChange={(e) => updateField("doenca", e.target.value)}
-              className="w-full border border-input rounded-lg p-3 bg-card text-foreground"
-            >
-              <option value="">Selecione</option>
-              {doencas.map((d) => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-            </select>
-          </div>
+          <MotivoAfastamentoStep
+            selecionados={selecionados}
+            onChange={(lista) => updateField("doenca", lista.join(", "))}
+            maxSelecao={3}
+          />
         );
+      }
       case 3:
         return (
           <div>
