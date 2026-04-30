@@ -232,23 +232,18 @@ const Formulario = () => {
             </select>
           </div>
         );
-      case 2:
+      case 2: {
+        const selecionados = formData.doenca
+          ? String(formData.doenca).split(",").map((s: string) => s.trim()).filter(Boolean)
+          : [];
         return (
-          <div>
-            <h2 className="text-2xl font-bold text-foreground mb-4">Doença</h2>
-            <label className="block text-foreground font-medium mb-2">Selecione a doença:</label>
-            <select
-              value={formData.doenca}
-              onChange={(e) => updateField("doenca", e.target.value)}
-              className="w-full border border-input rounded-lg p-3 bg-card text-foreground"
-            >
-              <option value="">Selecione</option>
-              {doencas.map((d) => (
-                <option key={d} value={d}>{d}</option>
-              ))}
-            </select>
-          </div>
+          <MotivoAfastamentoStep
+            selecionados={selecionados}
+            onChange={(lista) => updateField("doenca", lista.join(", "))}
+            maxSelecao={3}
+          />
         );
+      }
       case 3:
         return (
           <div>
