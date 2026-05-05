@@ -5,7 +5,6 @@ import { QRCodeSVG } from "qrcode.react";
 import pixLogo from "@/assets/pix.svg";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { generatePixPayload } from "@/lib/pix-payload";
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
@@ -26,10 +25,11 @@ const Pagamento = () => {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [polling, setPolling] = useState(true);
 
-  // PIX state (estático, gerado localmente a partir das configurações)
+  // FreePay state
   const [pixLoading, setPixLoading] = useState(true);
   const [pixError, setPixError] = useState("");
   const [pixCopyPaste, setPixCopyPaste] = useState("");
+  const [pixQrCodeBase64, setPixQrCodeBase64] = useState("");
 
   // Receipt upload state
   const [receiptUploading, setReceiptUploading] = useState(false);
@@ -41,49 +41,67 @@ const Pagamento = () => {
   const [analyzingReceipt, setAnalyzingReceipt] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Build static PIX payload from app_settings
+  // Call FreePay create-payment on mount
   useEffect(() => {
-    const buildPix = async () => {
+    if (!orderId) {
+      setPixLoading(false);
+      return;
+    }
+
+    const createPayment = async () => {
       try {
         setPixLoading(true);
         setPixError("");
 
-        const { data: settings, error } = await supabase
-          .from("app_settings")
-          .select("key, value")
-          .in("key", ["pix_key", "merchant_name", "merchant_city"]);
+        const { data, error } = await supabase.functions.invoke("create-payment", {
+          body: { orderId },
+        });
 
-        if (error) throw error;
-
-        const map = Object.fromEntries((settings || []).map((s: any) => [s.key, s.value]));
-        const pixKey = map.pix_key;
-        const merchantName = map.merchant_name || "DOCMED ONLINE";
-        const merchantCity = map.merchant_city || "SAO PAULO";
-
-        if (!pixKey) {
-          setPixError("Chave PIX não configurada. Contate o suporte.");
+        if (error) {
+          console.error("FreePay error:", error);
+          setPixError("Erro ao gerar pagamento. Tente recarregar a página.");
           return;
         }
 
-        const amount = parseFloat(String(valor).replace(",", "."));
-        const payload = generatePixPayload({
-          pixKey,
-          merchantName,
-          merchantCity,
-          amount: Number.isFinite(amount) ? amount : undefined,
-        });
+        console.log("FreePay response:", data);
 
-        setPixCopyPaste(payload);
+        const pixData =
+          data?.data?.pix ||
+          data?.pix ||
+          data?.transaction?.pix ||
+          data;
+
+        const rawQr =
+          pixData?.qr_code ||
+          pixData?.qrcode ||
+          pixData?.qr_code_text ||
+          pixData?.emv ||
+          pixData?.copy_and_paste ||
+          pixData?.pix_copy_paste ||
+          "";
+
+        // Detecta se é texto EMV (começa com "00020") ou base64 de imagem
+        const isEmv = typeof rawQr === "string" && rawQr.startsWith("00020");
+        const base64Img = pixData?.qr_code_base64 || (!isEmv ? rawQr : "");
+        const copyPaste = isEmv ? rawQr : (pixData?.copy_and_paste || pixData?.pix_copy_paste || pixData?.emv || "");
+
+        if (copyPaste) setPixCopyPaste(copyPaste);
+        if (base64Img) setPixQrCodeBase64(base64Img);
+
+        if (!copyPaste && !base64Img) {
+          console.warn("Could not extract PIX data from FreePay response:", data);
+          setPixError("Dados do PIX não encontrados na resposta do gateway.");
+        }
       } catch (err) {
-        console.error("Error building PIX payload:", err);
-        setPixError("Erro ao gerar o código PIX. Recarregue a página.");
+        console.error("Error creating payment:", err);
+        setPixError("Erro ao conectar com o gateway de pagamento.");
       } finally {
         setPixLoading(false);
       }
     };
 
-    buildPix();
-  }, [valor]);
+    createPayment();
+  }, [orderId]);
 
   const vencimento = useMemo(() => {
     const now = new Date();
@@ -305,6 +323,8 @@ const Pagamento = () => {
                   <div className="w-56 h-56 flex items-center justify-center text-center">
                     <p className="text-destructive text-sm">{pixError}</p>
                   </div>
+                ) : pixQrCodeBase64 ? (
+                  <img src={pixQrCodeBase64.startsWith("data:") ? pixQrCodeBase64 : `data:image/png;base64,${pixQrCodeBase64}`} alt="QR Code PIX" className="w-56 h-56" />
                 ) : pixCopyPaste ? (
                   <QRCodeSVG value={pixCopyPaste} size={224} level="M" includeMargin={false} />
                 ) : (
