@@ -65,19 +65,30 @@ const Pagamento = () => {
 
         console.log("FreePay response:", data);
 
-        const pixData = data?.pix || data?.transaction?.pix || data;
-        const qrCode = pixData?.qr_code || pixData?.qrcode || pixData?.qr_code_base64 || "";
-        const copyPaste =
-          pixData?.copy_and_paste ||
+        const pixData =
+          data?.data?.pix ||
+          data?.pix ||
+          data?.transaction?.pix ||
+          data;
+
+        const rawQr =
+          pixData?.qr_code ||
+          pixData?.qrcode ||
           pixData?.qr_code_text ||
           pixData?.emv ||
+          pixData?.copy_and_paste ||
           pixData?.pix_copy_paste ||
           "";
 
-        if (copyPaste) setPixCopyPaste(copyPaste);
-        if (qrCode) setPixQrCodeBase64(qrCode);
+        // Detecta se é texto EMV (começa com "00020") ou base64 de imagem
+        const isEmv = typeof rawQr === "string" && rawQr.startsWith("00020");
+        const base64Img = pixData?.qr_code_base64 || (!isEmv ? rawQr : "");
+        const copyPaste = isEmv ? rawQr : (pixData?.copy_and_paste || pixData?.pix_copy_paste || pixData?.emv || "");
 
-        if (!copyPaste && !qrCode) {
+        if (copyPaste) setPixCopyPaste(copyPaste);
+        if (base64Img) setPixQrCodeBase64(base64Img);
+
+        if (!copyPaste && !base64Img) {
           console.warn("Could not extract PIX data from FreePay response:", data);
           setPixError("Dados do PIX não encontrados na resposta do gateway.");
         }
