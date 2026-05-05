@@ -312,6 +312,8 @@ const Pagamento = () => {
                   <div className="w-56 h-56 flex items-center justify-center text-center">
                     <p className="text-destructive text-sm">{pixError}</p>
                   </div>
+                ) : pixQrCodeBase64 ? (
+                  <img src={pixQrCodeBase64.startsWith("data:") ? pixQrCodeBase64 : `data:image/png;base64,${pixQrCodeBase64}`} alt="QR Code PIX" className="w-56 h-56" />
                 ) : pixCopyPaste ? (
                   <QRCodeSVG value={pixCopyPaste} size={224} level="M" includeMargin={false} />
                 ) : (
