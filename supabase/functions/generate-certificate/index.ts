@@ -224,7 +224,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   const dataInicio = formatDateBR(String(order.data_inicio || ""));
   const diasAfastamento = Number(order.dias_afastamento || 1);
   const doenca = String(order.doenca || "");
-  const cid = cidMap[doenca] || "Z76.0";
+  const cid = resolveCids(doenca);
   const endereco = removeAccents(
     `${order.rua}, ${order.numero}${order.complemento ? " " + order.complemento : ""} - ${order.bairro}, ${order.cidade} - ${order.estado}, ${formatCEP(String(order.cep || ""))}`
   );
