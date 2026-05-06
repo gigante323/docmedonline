@@ -257,7 +257,7 @@ async function generatePDF(
   // ===== 2. Anamnese
   drawHeading("2. ANAMNESE / QUEIXA PRINCIPAL");
   const doenca = String(order.doenca || "");
-  const cid = cidMap[doenca] || "Z76.0";
+  const cid = resolveCids(doenca);
   drawField("Queixa Principal (QP)",
     `Paciente refere quadro compatível com ${doenca || "indisposição clínica"}, com início recente. Procura atendimento solicitando avaliação médica e atestado para afastamento de suas atividades laborais.`);
   drawField("História da Doença Atual (HDA)",
