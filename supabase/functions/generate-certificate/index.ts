@@ -26,30 +26,86 @@ function formatCEP(cep: string): string {
 }
 
 const cidMap: Record<string, string> = {
-  "Gripe": "J11",
-  "Infecção Viral(Virose)": "B34.9",
-  "Dengue": "A90",
-  "Lombalgia(Dor Lombar)": "M54.5",
-  "COVID-19": "U07.1",
-  "Hipertensão": "I10",
-  "Diabetes": "E14",
-  "Infecção urinária": "N39.0",
-  "Sinusite": "J32.9",
-  "Bronquite": "J40",
-  "Asma": "J45.9",
-  "Amigdalite": "J03.9",
-  "Gastrite": "K29.7",
-  "Enxaqueca": "G43.9",
-  "Alergia respiratória": "J30.4",
-  "Conjuntivite": "H10.9",
-  "Otite": "H66.9",
-  "Hepatite A": "B15.9",
-  "Cistite": "N30.9",
-  "Zika vírus": "A92.5",
-  "Chikungunya": "A92.0",
-  "Diarreia infecciosa": "A09",
-  "Aptidão para Piscina": "Z02.8",
+  // Respiratórias
+  "alergia respiratoria": "J30.4",
+  "amigdalite": "J03.9",
+  "asma": "J45.9",
+  "bronquite": "J40",
+  "covid-19": "U07.1",
+  "covid 19": "U07.1",
+  "covid": "U07.1",
+  "gripe": "J11",
+  "sinusite": "J32.9",
+  // Infecciosas e Virais
+  "conjuntivite": "H10.9",
+  "dengue": "A90",
+  "gastroenterite viral": "A08.4",
+  "herpes": "B00.9",
+  "mononucleose": "B27.9",
+  "otite": "H66.9",
+  "virose": "B34.9",
+  "infeccao viral(virose)": "B34.9",
+  "infeccao viral": "B34.9",
+  // Gastrointestinais e Urinárias
+  "colica renal": "N23",
+  "gastrite": "K29.7",
+  "infeccao urinaria": "N39.0",
+  "intoxicacao alimentar": "A05.9",
+  "refluxo": "K21.9",
+  "cistite": "N30.9",
+  "diarreia infecciosa": "A09",
+  // Dor e Musculoesqueléticas
+  "cervicalgia": "M54.2",
+  "dor lombar": "M54.5",
+  "lombalgia(dor lombar)": "M54.5",
+  "lombalgia": "M54.5",
+  "enxaqueca": "G43.9",
+  "tendinite": "M77.9",
+  "torcicolo": "M43.6",
+  // Crônicas e Outras
+  "ansiedade": "F41.1",
+  "crise de panico": "F41.0",
+  "depressao": "F32.9",
+  "estresse agudo": "F43.0",
+  "hipertensao": "I10",
+  "insonia": "G47.0",
+  "labirintite": "H81.0",
+  "vertigem": "R42",
+  "diabetes": "E14",
+  "hepatite a": "B15.9",
+  "zika virus": "A92.5",
+  "chikungunya": "A92.0",
+  "aptidao para piscina": "Z02.8",
 };
+
+function normalizeKey(s: string): string {
+  return String(s || "")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .trim();
+}
+
+function lookupCid(sintoma: string): string {
+  const k = normalizeKey(sintoma);
+  if (cidMap[k]) return cidMap[k];
+  // tentar match parcial
+  for (const [key, val] of Object.entries(cidMap)) {
+    if (k.includes(key) || key.includes(k)) return val;
+  }
+  return "Z76.0";
+}
+
+function resolveCids(doenca: string): string {
+  const partes = String(doenca || "")
+    .split(/[,;]/)
+    .map((p) => p.trim())
+    .filter(Boolean);
+  if (partes.length === 0) return "Z76.0";
+  const cids = partes.map(lookupCid);
+  // remover duplicatas preservando ordem
+  return Array.from(new Set(cids)).join(", ");
+}
 
 const STORAGE_BASE = "https://qiojrnqmvutuwxlnjgje.supabase.co/storage/v1/object/public/certificates";
 const VALIDATION_BASE = "https://docmedonline.lovable.app/validar";
@@ -168,7 +224,7 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   const dataInicio = formatDateBR(String(order.data_inicio || ""));
   const diasAfastamento = Number(order.dias_afastamento || 1);
   const doenca = String(order.doenca || "");
-  const cid = cidMap[doenca] || "Z76.0";
+  const cid = resolveCids(doenca);
   const endereco = removeAccents(
     `${order.rua}, ${order.numero}${order.complemento ? " " + order.complemento : ""} - ${order.bairro}, ${order.cidade} - ${order.estado}, ${formatCEP(String(order.cep || ""))}`
   );
