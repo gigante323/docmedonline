@@ -174,7 +174,10 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const helveticaBold = await pdfDoc.embedFont(StandardFonts.HelveticaBold);
 
-  const validationUrl = `${VALIDATION_BASE}/${orderId}`;
+  const isVercel = (order.source as string) === "vercel";
+  const validationUrl = isVercel
+    ? `${VALIDATION_BASE}-vercel/${orderId}`
+    : `${VALIDATION_BASE}/${orderId}`;
 
   // Check for per-order custom logo first, then global setting, then default
   let headerLogoUrl = `${STORAGE_BASE}/logo_header.png`;

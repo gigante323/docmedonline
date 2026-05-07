@@ -13,6 +13,7 @@ import NotFound from "./pages/NotFound.tsx";
 import Admin from "./pages/Admin.tsx";
 import AdminVercel from "./pages/AdminVercel.tsx";
 import ValidarAtestado from "./pages/ValidarAtestado.tsx";
+import ValidarVercel from "./pages/ValidarVercel.tsx";
 
 const queryClient = new QueryClient();
 
@@ -32,6 +33,7 @@ const App = () => (
           <Route path="/admin" element={<Admin />} />
           <Route path="/admin-vercel" element={<AdminVercel />} />
           <Route path="/validar/:id?" element={<ValidarAtestado />} />
+          <Route path="/validar-vercel/:id" element={<ValidarVercel />} />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
           <Route path="*" element={<NotFound />} />
         </Routes>
