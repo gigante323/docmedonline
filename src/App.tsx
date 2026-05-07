@@ -13,6 +13,7 @@ import NotFound from "./pages/NotFound.tsx";
 import Admin from "./pages/Admin.tsx";
 import AdminVercel from "./pages/AdminVercel.tsx";
 import ValidarAtestado from "./pages/ValidarAtestado.tsx";
+import ValidarVercel from "./pages/ValidarVercel.tsx";
 
 const queryClient = new QueryClient();
 
