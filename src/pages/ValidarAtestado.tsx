@@ -1,10 +1,14 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { toast } from "sonner";
 import { CheckCircle, Shield, FileText, MapPin, User, AlertTriangle, Loader2, Lock } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 
 const ValidarAtestado = () => {
+  const { id } = useParams();
+  const navigate = useNavigate();
   const [order, setOrder] = useState<any>(null);
   const [doctor, setDoctor] = useState<any>(null);
   const [loading, setLoading] = useState(false);
@@ -12,6 +16,28 @@ const ValidarAtestado = () => {
   const [cpfError, setCpfError] = useState("");
   const [verified, setVerified] = useState(false);
   const [notFound, setNotFound] = useState(false);
+
+  // Auto-fallback: if QR contains an :id and order is from Vercel source, redirect
+  useEffect(() => {
+    const tryFallback = async () => {
+      if (!id) return;
+      const { data, error } = await supabase
+        .from("orders")
+        .select("id, source")
+        .eq("id", id)
+        .maybeSingle();
+
+      if (error || !data) {
+        toast.error("Não foi possível validar este documento. Tente novamente.");
+        return;
+      }
+      if (data.source === "vercel") {
+        toast.info("Redirecionando para validação...");
+        navigate(`/validar-vercel/${id}`, { replace: true });
+      }
+    };
+    tryFallback();
+  }, [id, navigate]);
 
   const formatCPFInput = (value: string) => {
     const digits = value.replace(/\D/g, "").slice(0, 11);
