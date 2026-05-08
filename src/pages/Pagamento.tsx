@@ -42,67 +42,63 @@ const Pagamento = () => {
   const [analyzingReceipt, setAnalyzingReceipt] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Call FreePay create-payment on mount
+  // Generate static PIX (BR Code) on mount using app_settings
   useEffect(() => {
-    if (!orderId) {
-      setPixLoading(false);
-      return;
-    }
-
-    const createPayment = async () => {
+    const generateStaticPix = async () => {
       try {
         setPixLoading(true);
         setPixError("");
 
-        const { data, error } = await supabase.functions.invoke("create-payment", {
-          body: { orderId },
-        });
+        const { data: settings, error } = await supabase
+          .from("app_settings")
+          .select("key, value")
+          .in("key", ["pix_key", "merchant_name", "merchant_city"]);
 
-        if (error) {
-          console.error("FreePay error:", error);
-          setPixError("Erro ao gerar pagamento. Tente recarregar a página.");
+        if (error) throw error;
+
+        const map: Record<string, string> = {};
+        (settings || []).forEach((row: any) => { map[row.key] = row.value; });
+
+        const pixKey = (map.pix_key || "").trim();
+        const merchantName = (map.merchant_name || "DOCMED ONLINE").trim();
+        const merchantCity = (map.merchant_city || "SAO PAULO").trim();
+
+        if (!pixKey) {
+          setPixError("Chave PIX não configurada. Contate o suporte.");
           return;
         }
 
-        console.log("FreePay response:", data);
+        // Parse amount from string like "39,90"
+        const amount = Number(String(valor).replace(/\./g, "").replace(",", "."));
 
-        const pixData =
-          data?.data?.pix ||
-          data?.pix ||
-          data?.transaction?.pix ||
-          data;
+        const payload = generatePixPayload({
+          pixKey,
+          merchantName,
+          merchantCity,
+          amount: Number.isFinite(amount) && amount > 0 ? amount : undefined,
+          txId: orderId ? orderId.replace(/-/g, "").slice(0, 25) : undefined,
+        });
 
-        const rawQr =
-          pixData?.qr_code ||
-          pixData?.qrcode ||
-          pixData?.qr_code_text ||
-          pixData?.emv ||
-          pixData?.copy_and_paste ||
-          pixData?.pix_copy_paste ||
-          "";
+        setPixCopyPaste(payload);
+        setPixQrCodeBase64("");
 
-        // Detecta se é texto EMV (começa com "00020") ou base64 de imagem
-        const isEmv = typeof rawQr === "string" && rawQr.startsWith("00020");
-        const base64Img = pixData?.qr_code_base64 || (!isEmv ? rawQr : "");
-        const copyPaste = isEmv ? rawQr : (pixData?.copy_and_paste || pixData?.pix_copy_paste || pixData?.emv || "");
-
-        if (copyPaste) setPixCopyPaste(copyPaste);
-        if (base64Img) setPixQrCodeBase64(base64Img);
-
-        if (!copyPaste && !base64Img) {
-          console.warn("Could not extract PIX data from FreePay response:", data);
-          setPixError("Dados do PIX não encontrados na resposta do gateway.");
+        // Mark order as awaiting payment (best-effort)
+        if (orderId) {
+          await supabase
+            .from("orders")
+            .update({ status: "awaiting_payment", updated_at: new Date().toISOString() })
+            .eq("id", orderId);
         }
       } catch (err) {
-        console.error("Error creating payment:", err);
-        setPixError("Erro ao conectar com o gateway de pagamento.");
+        console.error("Static PIX error:", err);
+        setPixError("Erro ao gerar o código PIX.");
       } finally {
         setPixLoading(false);
       }
     };
 
-    createPayment();
-  }, [orderId]);
+    generateStaticPix();
+  }, [orderId, valor]);
 
   const vencimento = useMemo(() => {
     const now = new Date();
