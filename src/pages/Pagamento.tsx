@@ -5,6 +5,7 @@ import { QRCodeSVG } from "qrcode.react";
 import pixLogo from "@/assets/pix.svg";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { generatePixPayload } from "@/lib/pix-payload";
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
