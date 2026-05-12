@@ -455,12 +455,14 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
   curY -= 40;
 
   // =============================================
-  // CID (bold, left-aligned)
+  // CID (bold, left-aligned) — omitido se vazio
   // =============================================
-  page.drawText(`CID: ${cid}`, {
-    x: mL, y: curY, size: 12, font: helveticaBold, color: black,
-  });
-  curY -= 28;
+  if (cid) {
+    page.drawText(`CID: ${cid}`, {
+      x: mL, y: curY, size: 12, font: helveticaBold, color: black,
+    });
+    curY -= 28;
+  }
 
   // =============================================
   // BODY TEXT
