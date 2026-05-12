@@ -232,7 +232,7 @@ const AdminDocumentsTab = ({ sourceFilter }: AdminDocumentsTabProps = {}) => {
                     <TableCell className="font-medium text-sm">{order.nome_completo}</TableCell>
                     <TableCell className="text-xs font-mono">{order.cpf}</TableCell>
                     <TableCell className="text-xs">{order.tipo_atestado}</TableCell>
-                    <TableCell className="text-xs">{order.doenca}</TableCell>
+                    <TableCell className="text-xs">{order.doenca || <span className="text-muted-foreground">—</span>}</TableCell>
                     <TableCell className="text-center">{order.dias_afastamento}</TableCell>
                     <TableCell>
                       {order.pdf_url ? (
