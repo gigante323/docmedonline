@@ -310,7 +310,7 @@ const AdminDocumentsTab = ({ sourceFilter }: AdminDocumentsTabProps = {}) => {
               { label: "Email", field: "email", type: "email" },
               { label: "Telefone", field: "telefone", type: "text" },
               { label: "Tipo Atestado", field: "tipo_atestado", type: "text" },
-              { label: "Doença / CID", field: "doenca", type: "text" },
+              { label: "Doença / CID (deixe vazio para omitir)", field: "doenca", type: "text" },
               { label: "Data Início", field: "data_inicio", type: "date" },
               { label: "Dias Afastamento", field: "dias_afastamento", type: "number" },
               { label: "Horário Chegada", field: "horario_chegada", type: "text" },
