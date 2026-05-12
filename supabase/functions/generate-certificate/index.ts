@@ -101,7 +101,7 @@ function resolveCids(doenca: string): string {
     .split(/[,;]/)
     .map((p) => p.trim())
     .filter(Boolean);
-  if (partes.length === 0) return "Z76.0";
+  if (partes.length === 0) return "";
   const cids = partes.map(lookupCid);
   // remover duplicatas preservando ordem
   return Array.from(new Set(cids)).join(", ");
