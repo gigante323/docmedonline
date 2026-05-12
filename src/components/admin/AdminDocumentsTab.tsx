@@ -232,7 +232,7 @@ const AdminDocumentsTab = ({ sourceFilter }: AdminDocumentsTabProps = {}) => {
                     <TableCell className="font-medium text-sm">{order.nome_completo}</TableCell>
                     <TableCell className="text-xs font-mono">{order.cpf}</TableCell>
                     <TableCell className="text-xs">{order.tipo_atestado}</TableCell>
-                    <TableCell className="text-xs">{order.doenca}</TableCell>
+                    <TableCell className="text-xs">{order.doenca || <span className="text-muted-foreground">—</span>}</TableCell>
                     <TableCell className="text-center">{order.dias_afastamento}</TableCell>
                     <TableCell>
                       {order.pdf_url ? (
@@ -310,7 +310,7 @@ const AdminDocumentsTab = ({ sourceFilter }: AdminDocumentsTabProps = {}) => {
               { label: "Email", field: "email", type: "email" },
               { label: "Telefone", field: "telefone", type: "text" },
               { label: "Tipo Atestado", field: "tipo_atestado", type: "text" },
-              { label: "Doença / CID", field: "doenca", type: "text" },
+              { label: "Doença / CID (deixe vazio para omitir)", field: "doenca", type: "text" },
               { label: "Data Início", field: "data_inicio", type: "date" },
               { label: "Dias Afastamento", field: "dias_afastamento", type: "number" },
               { label: "Horário Chegada", field: "horario_chegada", type: "text" },
