@@ -24,9 +24,18 @@ const HeroSection = () => {
           </span>
         </div>
 
-        <Link to="/formulario" className="cta-button text-lg mb-8">
+        <Link to="/formulario" className="cta-button text-lg mb-3">
           Solicitar Meu Atestado Agora!
         </Link>
+
+        <a
+          href="https://wa.me/5599985544344"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex items-center justify-center px-8 py-3 rounded-xl border-2 border-primary-foreground/60 text-primary-foreground font-bold text-sm hover:bg-primary-foreground/10 transition-colors mb-8"
+        >
+          Solicitar Laudo
+        </a>
 
         <p className="text-primary-foreground/75 text-sm max-w-2xl leading-relaxed">
           <strong className="text-primary-foreground">Garantia Total de Validade e Aceitação:</strong> Nossos atestados são emitidos por médicos devidamente registrados, em conformidade com as normas legais brasileiras. Válido em todo território nacional para comprovação de faltas a empregadores, escolas, universidades e outras finalidades.
