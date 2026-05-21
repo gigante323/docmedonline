@@ -17,12 +17,9 @@ const HeroSection = () => {
           Com nosso formulário inteligente, você escolhe a quantidade de dias de afastamento, e recebe seu atestado médico em PDF, assinado e Carimbado por médico ativo, diretamente no seu e-mail.
         </p>
 
-        {/* Badge */}
-        <div className="border-2 border-primary-foreground/40 rounded-xl px-10 py-4 mb-6">
-          <span className="text-primary-foreground text-xl md:text-2xl font-semibold">
-            Atestado Médico Válido e Confiável
-          </span>
-        </div>
+        <p className="text-primary-foreground text-xl md:text-2xl font-semibold mb-6">
+          Atestado Médico Válido e Confiável
+        </p>
 
         <Link to="/formulario" className="cta-button text-lg mb-3">
           Solicitar Meu Atestado Agora!
