@@ -11,16 +11,16 @@ const SobreNos = () => {
         </Link>
 
         <div className="flex items-center gap-4 mb-8">
-          <img src={logoImg} alt="DocMed Online" className="h-16 w-16 rounded-lg" />
+          <img src={logoImg} alt="Justmed" className="h-16 w-16 rounded-lg" />
           <div>
             <h1 className="text-3xl font-bold text-foreground">Sobre Nós</h1>
-            <p className="text-muted-foreground">DocMed Online</p>
+            <p className="text-muted-foreground">Justmed</p>
           </div>
         </div>
 
         <div className="prose prose-sm max-w-none space-y-6 text-foreground/80">
           <p className="text-lg">
-            A <strong>DocMed Online</strong> nasceu com a missão de democratizar o acesso à saúde digital no Brasil, oferecendo uma solução prática, segura e acessível para a emissão de atestados médicos.
+            A <strong>Justmed</strong> nasceu com a missão de democratizar o acesso à saúde digital no Brasil, oferecendo uma solução prática, segura e acessível para a emissão de atestados médicos.
           </p>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4 my-8">

@@ -12,7 +12,7 @@ const PoliticaPrivacidade = () => {
         <h1 className="text-3xl font-bold text-foreground mb-8">Política de Privacidade</h1>
 
         <div className="prose prose-sm max-w-none space-y-6 text-foreground/80">
-          <p>A <strong>DocMed Online</strong> está comprometida com a proteção da privacidade dos dados pessoais de seus usuários. Esta Política de Privacidade descreve como coletamos, utilizamos, armazenamos e protegemos suas informações.</p>
+          <p>A <strong>Justmed</strong> está comprometida com a proteção da privacidade dos dados pessoais de seus usuários. Esta Política de Privacidade descreve como coletamos, utilizamos, armazenamos e protegemos suas informações.</p>
 
           <h2 className="text-xl font-semibold text-foreground mt-8">1. Informações Coletadas</h2>
           <p>Coletamos as seguintes informações pessoais quando você utiliza nossos serviços:</p>
