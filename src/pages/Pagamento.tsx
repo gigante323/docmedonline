@@ -282,7 +282,7 @@ const Pagamento = () => {
   };
 
   // Detect site origin for notice modal
-  const siteHost = typeof window !== "undefined" ? window.location.host : "docmedonline.app";
+  const siteHost = "justmed.online";
 
   return (
     <div className="min-h-screen bg-muted/30 flex flex-col">
