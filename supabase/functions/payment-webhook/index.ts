@@ -54,7 +54,14 @@ Deno.serve(async (req) => {
     const supabase = createClient(supabaseUrl, supabaseKey);
 
     // FreePay webhook payload - extract order_id and status
-    const orderId = payload?.metadata?.order_id || payload?.transaction?.metadata?.order_id || payload?.MetaData?.order_id;
+    const orderId =
+      payload?.metadata?.order_id ||
+      payload?.transaction?.metadata?.order_id ||
+      payload?.MetaData?.order_id ||
+      payload?.ExternalId ||
+      payload?.externalId ||
+      payload?.external_id ||
+      payload?.transaction?.external_id;
     const status = payload?.Status || payload?.status || payload?.transaction?.status;
 
     if (!orderId) {
