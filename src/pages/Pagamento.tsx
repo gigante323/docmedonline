@@ -158,6 +158,13 @@ const Pagamento = () => {
     return () => { supabase.removeChannel(channel); };
   }, [orderId]);
 
+  // Redirect to thank-you page once payment is confirmed
+  useEffect(() => {
+    if (!paymentConfirmed || !orderId) return;
+    const params = new URLSearchParams({ orderId, nome });
+    navigate(`/obrigado?${params.toString()}`, { replace: true });
+  }, [paymentConfirmed, orderId, nome, navigate]);
+
   const handleCopy = async () => {
     try {
       await navigator.clipboard.writeText(pixCopyPaste);
