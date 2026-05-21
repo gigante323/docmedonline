@@ -6,6 +6,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import Index from "./pages/Index.tsx";
 import Formulario from "./pages/Formulario.tsx";
 import Pagamento from "./pages/Pagamento.tsx";
+import Obrigado from "./pages/Obrigado.tsx";
 import PoliticaPrivacidade from "./pages/PoliticaPrivacidade.tsx";
 import TermosUso from "./pages/TermosUso.tsx";
 import SobreNos from "./pages/SobreNos.tsx";
