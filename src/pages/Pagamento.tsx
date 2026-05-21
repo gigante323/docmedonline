@@ -1,10 +1,25 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useSearchParams, useNavigate } from "react-router-dom";
-import { Copy, QrCode, Smartphone, HelpCircle, Download, CheckCircle, Loader2, Upload, FileCheck, ShieldCheck, XCircle, AlertTriangle } from "lucide-react";
+import {
+  Copy,
+  Download,
+  CheckCircle,
+  Loader2,
+  Upload,
+  FileCheck,
+  ShieldCheck,
+  XCircle,
+  AlertTriangle,
+  Bell,
+  Lock,
+  MessageCircle,
+} from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
-import pixLogo from "@/assets/pix.svg";
+import logoHeader from "@/assets/logo_header_new.png";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+
+const EXPIRATION_MINUTES = 15;
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
@@ -15,22 +30,29 @@ const Pagamento = () => {
     try {
       const saved = sessionStorage.getItem("payment_data");
       return saved ? JSON.parse(saved) : null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }, []);
 
   const nome = searchParams.get("nome") || savedPayment?.nome || "Cliente";
   const valor = searchParams.get("valor") || savedPayment?.valor || "29,90";
   const orderId = searchParams.get("orderId") || savedPayment?.orderId || "";
+
   const [copied, setCopied] = useState(false);
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [polling, setPolling] = useState(true);
+  const [showNotice, setShowNotice] = useState(true);
 
   // FreePay state
   const [pixLoading, setPixLoading] = useState(true);
   const [pixError, setPixError] = useState("");
   const [pixCopyPaste, setPixCopyPaste] = useState("");
   const [pixQrCodeBase64, setPixQrCodeBase64] = useState("");
+
+  // Countdown
+  const [secondsLeft, setSecondsLeft] = useState(EXPIRATION_MINUTES * 60);
 
   // Receipt upload state
   const [receiptUploading, setReceiptUploading] = useState(false);
@@ -42,7 +64,22 @@ const Pagamento = () => {
   const [analyzingReceipt, setAnalyzingReceipt] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // Generate dynamic PIX via FreePay gateway (create-payment edge function)
+  // Countdown ticker
+  useEffect(() => {
+    if (paymentConfirmed) return;
+    const t = setInterval(() => {
+      setSecondsLeft((s) => (s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => clearInterval(t);
+  }, [paymentConfirmed]);
+
+  const expiraEm = useMemo(() => {
+    const m = Math.floor(secondsLeft / 60);
+    const s = secondsLeft % 60;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  }, [secondsLeft]);
+
+  // Generate dynamic PIX via FreePay gateway
   useEffect(() => {
     const createFreepayPix = async () => {
       if (!orderId) {
@@ -83,30 +120,17 @@ const Pagamento = () => {
     createFreepayPix();
   }, [orderId]);
 
-  const vencimento = useMemo(() => {
-    const now = new Date();
-    now.setMinutes(now.getMinutes() + 30);
-    const dia = String(now.getDate()).padStart(2, "0");
-    const mes = String(now.getMonth() + 1).padStart(2, "0");
-    const hora = String(now.getHours()).padStart(2, "0");
-    const min = String(now.getMinutes()).padStart(2, "0");
-    return `${dia}/${mes} às ${hora}h${min}`;
-  }, []);
-
-  // Poll order status via check-payment edge function
+  // Poll order status
   const checkOrderStatus = useCallback(async () => {
     if (!orderId || pdfUrl) return;
-    
     try {
       const { data, error } = await supabase.functions.invoke("check-payment", {
         body: { orderId },
       });
-
       if (error) {
         console.error("Check payment error:", error);
         return;
       }
-
       if (data?.paid) {
         if (!paymentConfirmed) {
           setPaymentConfirmed(true);
@@ -125,40 +149,45 @@ const Pagamento = () => {
 
   useEffect(() => {
     if (!polling || !orderId) return;
-    // Check immediately on mount
     checkOrderStatus();
     const interval = setInterval(checkOrderStatus, 2000);
     return () => clearInterval(interval);
   }, [polling, orderId, checkOrderStatus]);
 
-  // Realtime listener
+  // Realtime
   useEffect(() => {
     if (!orderId) return;
     const channel = supabase
       .channel(`order-${orderId}`)
-      .on("postgres_changes", {
-        event: "UPDATE",
-        schema: "public",
-        table: "orders",
-        filter: `id=eq.${orderId}`,
-      }, (payload: any) => {
-        const newStatus = payload.new?.status;
-        const newPdfUrl = payload.new?.pdf_url;
-        if (newStatus === "paid" || newStatus === "approved" || newStatus === "completed") {
-          setPaymentConfirmed(true);
-          if (newPdfUrl) {
-            setPdfUrl(newPdfUrl);
-            setPolling(false);
-            setGeneratingPdf(false);
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "orders",
+          filter: `id=eq.${orderId}`,
+        },
+        (payload: any) => {
+          const newStatus = payload.new?.status;
+          const newPdfUrl = payload.new?.pdf_url;
+          if (newStatus === "paid" || newStatus === "approved" || newStatus === "completed") {
+            setPaymentConfirmed(true);
+            if (newPdfUrl) {
+              setPdfUrl(newPdfUrl);
+              setPolling(false);
+              setGeneratingPdf(false);
+            }
           }
-        }
-      })
+        },
+      )
       .subscribe();
 
-    return () => { supabase.removeChannel(channel); };
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [orderId]);
 
-  // Redirect to thank-you page once payment is confirmed
+  // Redirect to thank-you page
   useEffect(() => {
     if (!paymentConfirmed || !orderId) return;
     const params = new URLSearchParams({ orderId, nome });
@@ -176,7 +205,7 @@ const Pagamento = () => {
     }
   };
 
-  // Handle receipt upload
+  // Receipt upload
   const handleReceiptUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file || !orderId) return;
@@ -207,23 +236,16 @@ const Pagamento = () => {
 
       if (uploadError) throw uploadError;
 
-      const { data: urlData } = supabase.storage
-        .from("receipts")
-        .getPublicUrl(fileName);
+      const { data: urlData } = supabase.storage.from("receipts").getPublicUrl(fileName);
 
-      // Save receipt URL
-      await supabase
-        .from("orders")
-        .update({ receipt_url: urlData.publicUrl })
-        .eq("id", orderId);
+      await supabase.from("orders").update({ receipt_url: urlData.publicUrl }).eq("id", orderId);
 
       setReceiptUploaded(true);
       setReceiptFileName(file.name);
       setAnalyzingReceipt(true);
 
-      toast({ title: "Comprovante enviado!", description: "Analisando o comprovante automaticamente..." });
+      toast({ title: "Comprovante enviado!", description: "Analisando automaticamente..." });
 
-      // Call analyze-receipt edge function
       const { data: analysisData, error: analysisError } = await supabase.functions.invoke("analyze-receipt", {
         body: { orderId, receiptUrl: urlData.publicUrl },
       });
@@ -231,7 +253,6 @@ const Pagamento = () => {
       setAnalyzingReceipt(false);
 
       if (analysisError) {
-        console.error("Analysis error:", analysisError);
         toast({ title: "Comprovante recebido", description: "Aguarde aprovação manual." });
         return;
       }
@@ -241,7 +262,6 @@ const Pagamento = () => {
         setRejectionReason(analysisData.reason || "Comprovante inválido.");
         setReceiptUploaded(false);
         toast({ title: "Comprovante rejeitado", description: analysisData.reason, variant: "destructive" });
-        // Reset file input for re-upload
         if (fileInputRef.current) fileInputRef.current.value = "";
         return;
       }
@@ -261,121 +281,167 @@ const Pagamento = () => {
     }
   };
 
-  return (
-    <div className="min-h-screen bg-background">
-      <div className="bg-primary py-4 text-center">
-        <p className="text-primary-foreground font-bold text-sm md:text-base tracking-wide">
-          ATESTADO MÉDICO GERADO COM SUCESSO!
-        </p>
-      </div>
+  // Detect site origin for notice modal
+  const siteHost = typeof window !== "undefined" ? window.location.host : "docmedonline.app";
 
-      <div className="max-w-2xl mx-auto px-4 py-8">
-        <div className="text-center mb-6">
-          <h1 className="text-2xl md:text-3xl font-bold text-foreground">Código Pix gerado!</h1>
-          <div className="flex items-center justify-center gap-2 mt-3">
-            <span className="text-muted-foreground text-sm font-medium">Pagamento Seguro via</span>
-            <img src={pixLogo} alt="Pix" className="inline-block h-7" />
-          </div>
+  return (
+    <div className="min-h-screen bg-muted/30 flex flex-col">
+      {/* Header */}
+      <header className="bg-background border-b-2 border-primary/80">
+        <div className="max-w-3xl mx-auto px-4 py-4 flex items-center justify-center">
+          <img src={logoHeader} alt="DocMed Online" className="h-9 object-contain" />
+        </div>
+      </header>
+
+      <main className="flex-1 w-full max-w-2xl mx-auto px-4 py-6">
+        {/* Status pill */}
+        <div className="bg-amber-50 border border-amber-200 rounded-xl py-3 px-4 mb-6 flex items-center justify-center gap-2">
+          <span className="relative flex h-2.5 w-2.5">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-amber-500 opacity-75" />
+            <span className="relative inline-flex rounded-full h-2.5 w-2.5 bg-amber-500" />
+          </span>
+          <span className="font-semibold text-amber-900 text-sm">Aguardando pagamento ..</span>
         </div>
 
-        <p className="text-center text-muted-foreground mb-8 leading-relaxed">
-          Pronto, <strong className="text-foreground">{nome}</strong>! Seu Atestado Médico já está pronto! Efetue o pagamento com os dados abaixo:
-        </p>
+        {/* Title */}
+        <div className="text-center mb-6">
+          <h1 className="text-2xl md:text-3xl font-extrabold text-foreground tracking-tight">
+            Pagamento via PIX
+          </h1>
+          <p className="text-muted-foreground text-sm mt-1">DocMed Atestados Online</p>
+        </div>
 
-        <div className="border border-border rounded-xl overflow-hidden mb-6">
-          <div className="grid grid-cols-2 divide-x divide-border">
-            <div className="text-center py-5">
-              <p className="text-muted-foreground text-sm mb-1">Valor</p>
-              <p className="text-foreground text-xl font-bold">R$ {valor}</p>
-            </div>
-            <div className="text-center py-5">
-              <p className="text-muted-foreground text-sm mb-1">Vencimento</p>
-              <p className="text-foreground text-xl font-bold">{vencimento}</p>
-            </div>
+        {/* Main card */}
+        <div className="bg-card border border-border rounded-2xl shadow-sm overflow-hidden">
+          {/* Valor + Expira */}
+          <div className="p-6 text-center border-b border-border">
+            <p className="text-muted-foreground text-sm font-medium">Valor total</p>
+            <p className="text-4xl md:text-5xl font-extrabold text-foreground mt-1 tabular-nums">
+              R$ {valor}
+            </p>
+            <p className="text-muted-foreground text-xs mt-2 tabular-nums">
+              Expira em <span className="font-semibold text-foreground">{expiraEm}</span>
+            </p>
           </div>
 
-          <div className="border-t border-border p-6 text-center">
-            <h2 className="text-xl font-bold text-foreground mb-2">Pague com Pix</h2>
-            <p className="text-muted-foreground text-sm mb-6">
-              Use o app de seu banco ou carteira digital para escanear o código QR abaixo:
-            </p>
+          {/* Como pagar */}
+          <div className="p-6 border-b border-border">
+            <div className="flex items-center gap-2 mb-4">
+              <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center">
+                <Copy className="w-4 h-4 text-emerald-700" />
+              </div>
+              <h2 className="font-bold text-foreground">Como pagar</h2>
+            </div>
+            <ol className="space-y-3">
+              {[
+                <>Clique no botão verde <strong>"Copiar"</strong> ao lado do código PIX abaixo.</>,
+                <><strong>Abra o aplicativo do seu banco</strong> e selecione a opção <strong>PIX → Copia e Cola</strong>.</>,
+                <><strong>Cole o código copiado</strong> e <strong>confirme o pagamento</strong>.</>,
+              ].map((txt, i) => (
+                <li key={i} className="flex items-start gap-3">
+                  <span className="flex-shrink-0 w-6 h-6 rounded-full border-2 border-emerald-500 text-emerald-700 text-xs font-bold flex items-center justify-center mt-0.5">
+                    {i + 1}
+                  </span>
+                  <p className="text-sm text-foreground leading-relaxed">{txt}</p>
+                </li>
+              ))}
+            </ol>
+          </div>
 
-            <div className="flex justify-center mb-6">
-              <div className="bg-white p-4 rounded-xl inline-block">
+          {/* Código PIX */}
+          <div className="p-6 border-b border-border">
+            <div className="flex items-center gap-2 mb-3">
+              <div className="w-7 h-7 rounded-lg bg-emerald-100 flex items-center justify-center">
+                <svg viewBox="0 0 24 24" className="w-4 h-4 text-emerald-700" fill="currentColor">
+                  <path d="M12 2 4 6v6c0 5 3.5 9 8 10 4.5-1 8-5 8-10V6l-8-4z" />
+                </svg>
+              </div>
+              <h3 className="font-bold text-foreground text-sm">Código PIX Copia e Cola</h3>
+            </div>
+
+            <div className="flex items-stretch gap-0 rounded-lg overflow-hidden border border-border bg-background">
+              <div className="flex-1 px-3 py-2.5 text-xs text-muted-foreground font-mono truncate flex items-center min-w-0">
+                {pixLoading ? "Gerando código PIX..." : pixError ? pixError : pixCopyPaste || "—"}
+              </div>
+              <button
+                onClick={handleCopy}
+                disabled={!pixCopyPaste}
+                className="flex items-center gap-2 px-4 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <Copy className="w-4 h-4" />
+                {copied ? "Copiado!" : "Copiar"}
+              </button>
+            </div>
+
+            {/* QR */}
+            <p className="text-center text-sm text-muted-foreground mt-6 mb-3">
+              Ou escaneie o QR Code com o app do seu banco:
+            </p>
+            <div className="flex justify-center">
+              <div className="bg-white p-3 rounded-xl border border-border inline-block">
                 {pixLoading ? (
-                  <div className="w-56 h-56 flex items-center justify-center">
-                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
-                  </div>
-                ) : pixError ? (
-                  <div className="w-56 h-56 flex items-center justify-center text-center">
-                    <p className="text-destructive text-sm">{pixError}</p>
+                  <div className="w-48 h-48 flex items-center justify-center">
+                    <Loader2 className="w-7 h-7 animate-spin text-muted-foreground" />
                   </div>
                 ) : pixQrCodeBase64 ? (
-                  <img src={pixQrCodeBase64.startsWith("data:") ? pixQrCodeBase64 : `data:image/png;base64,${pixQrCodeBase64}`} alt="QR Code PIX" className="w-56 h-56" />
+                  <img
+                    src={
+                      pixQrCodeBase64.startsWith("data:")
+                        ? pixQrCodeBase64
+                        : `data:image/png;base64,${pixQrCodeBase64}`
+                    }
+                    alt="QR Code PIX"
+                    className="w-48 h-48"
+                  />
                 ) : pixCopyPaste ? (
-                  <QRCodeSVG value={pixCopyPaste} size={224} level="M" includeMargin={false} />
+                  <QRCodeSVG value={pixCopyPaste} size={192} level="M" includeMargin={false} />
                 ) : (
-                  <div className="w-56 h-56 flex items-center justify-center">
-                    <Loader2 className="w-8 h-8 animate-spin text-muted-foreground" />
+                  <div className="w-48 h-48 flex items-center justify-center text-xs text-muted-foreground text-center px-2">
+                    QR indisponível
                   </div>
                 )}
               </div>
             </div>
+            <p className="text-center text-xs text-muted-foreground mt-2">QR Code PIX</p>
+          </div>
 
-            {pixCopyPaste && (
-              <div className="mb-4">
-                <p className="text-muted-foreground text-xs mb-2">Pix Copia e Cola:</p>
-                <div className="bg-muted rounded-lg p-3 text-xs text-foreground break-all font-mono max-h-20 overflow-y-auto">
-                  {pixCopyPaste}
-                </div>
-              </div>
-            )}
+          {/* Alerta amarelo */}
+          <div className="m-6 p-4 bg-amber-50 border border-amber-200 rounded-xl flex items-start gap-3">
+            <div className="w-9 h-9 rounded-full bg-amber-100 flex items-center justify-center flex-shrink-0">
+              <AlertTriangle className="w-5 h-5 text-amber-700" />
+            </div>
+            <p className="text-sm text-amber-900 leading-relaxed">
+              Seu banco pode exibir um alerta ao pagar.{" "}
+              <button className="font-semibold underline">Saiba mais</button>
+            </p>
+          </div>
 
-            <button
-              onClick={handleCopy}
-              disabled={!pixCopyPaste}
-              className="w-full py-3.5 rounded-lg bg-primary text-primary-foreground font-bold text-sm tracking-wide hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-50"
+          {/* WhatsApp link */}
+          <div className="px-6 pb-6 text-center">
+            <a
+              href={`https://api.whatsapp.com/send/?phone=5599984899640&text=${encodeURIComponent(
+                `Olá, preciso de ajuda com o pagamento.\n\nPedido: ${orderId}\nNome: ${nome}`,
+              )}&type=phone_number&app_absent=0`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2 text-emerald-700 font-semibold text-sm hover:underline"
             >
-              <Copy className="w-4 h-4" />
-              {copied ? "✓ COPIADO!" : "COPIAR PIX COPIA E COLA"}
-            </button>
+              <MessageCircle className="w-4 h-4" />
+              Precisa de ajuda? Fale conosco
+            </a>
           </div>
         </div>
 
-        {/* Receipt Upload + Auto Approval Section */}
+        {/* Receipt upload — opcional, fica abaixo */}
         {!paymentConfirmed && (
-          <div className="relative border-2 border-primary/30 rounded-xl overflow-hidden mb-6 bg-gradient-to-br from-primary/5 via-background to-accent/5">
-            {/* Decorative top bar */}
-            <div className="bg-gradient-to-r from-primary to-primary/80 px-6 py-3 flex items-center gap-2">
+          <div className="mt-6 bg-card border border-border rounded-2xl overflow-hidden">
+            <div className="bg-primary/95 px-5 py-3 flex items-center gap-2">
               <ShieldCheck className="w-5 h-5 text-primary-foreground" />
-              <span className="text-primary-foreground font-semibold text-sm">Confirmação Rápida de Pagamento</span>
+              <span className="text-primary-foreground font-semibold text-sm">
+                Já pagou? Envie o comprovante para confirmação imediata
+              </span>
             </div>
-
-            <div className="p-6">
-              {/* Step indicator */}
-              <div className="flex items-center gap-3 mb-5">
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">1</div>
-                  <span className="text-sm text-foreground font-medium">Pague o Pix</span>
-                </div>
-                <div className="h-px flex-1 bg-border" />
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-primary text-primary-foreground flex items-center justify-center text-xs font-bold">2</div>
-                  <span className="text-sm text-foreground font-medium">Envie o comprovante</span>
-                </div>
-                <div className="h-px flex-1 bg-border" />
-                <div className="flex items-center gap-2">
-                  <div className="w-7 h-7 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-xs font-bold">3</div>
-                  <span className="text-sm text-muted-foreground font-medium">Receba o atestado</span>
-                </div>
-              </div>
-
-              <p className="text-muted-foreground text-sm mb-5 leading-relaxed">
-                Após realizar o pagamento, envie o <strong className="text-foreground">comprovante de pagamento</strong> abaixo. 
-                Seu atestado será gerado <strong className="text-foreground">automaticamente em segundos</strong>!
-              </p>
-
-              {/* Upload area */}
+            <div className="p-5">
               <input
                 ref={fileInputRef}
                 type="file"
@@ -384,14 +450,15 @@ const Pagamento = () => {
                 className="hidden"
               />
 
-              {/* Rejection message */}
               {receiptRejected && (
                 <div className="w-full border-2 border-destructive/40 bg-destructive/5 rounded-xl p-4 mb-4 flex items-start gap-3">
-                  <XCircle className="w-8 h-8 text-destructive flex-shrink-0 mt-0.5" />
+                  <XCircle className="w-7 h-7 text-destructive flex-shrink-0 mt-0.5" />
                   <div className="flex-1">
                     <p className="text-sm font-semibold text-foreground">Comprovante Rejeitado</p>
                     <p className="text-xs text-muted-foreground mt-1">{rejectionReason}</p>
-                    <p className="text-xs text-destructive font-medium mt-2">Por favor, realize o pagamento e envie um novo comprovante.</p>
+                    <p className="text-xs text-destructive font-medium mt-2">
+                      Envie um novo comprovante após realizar o pagamento.
+                    </p>
                   </div>
                 </div>
               )}
@@ -400,168 +467,116 @@ const Pagamento = () => {
                 <button
                   onClick={() => fileInputRef.current?.click()}
                   disabled={receiptUploading}
-                  className="w-full border-2 border-dashed border-primary/40 hover:border-primary rounded-xl p-6 transition-all hover:bg-primary/5 group disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-full border-2 border-dashed border-primary/40 hover:border-primary rounded-xl p-5 transition-all hover:bg-primary/5 group disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   {receiptUploading ? (
-                    <div className="flex flex-col items-center gap-3">
-                      <Loader2 className="w-10 h-10 text-primary animate-spin" />
-                      <span className="text-sm font-medium text-foreground">Enviando comprovante...</span>
+                    <div className="flex flex-col items-center gap-2">
+                      <Loader2 className="w-8 h-8 text-primary animate-spin" />
+                      <span className="text-sm font-medium text-foreground">Enviando...</span>
                     </div>
                   ) : (
-                    <div className="flex flex-col items-center gap-3">
-                      <div className="w-14 h-14 rounded-full bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center transition-colors">
-                        <Upload className="w-7 h-7 text-primary" />
+                    <div className="flex flex-col items-center gap-2">
+                      <div className="w-12 h-12 rounded-full bg-primary/10 group-hover:bg-primary/20 flex items-center justify-center transition-colors">
+                        <Upload className="w-6 h-6 text-primary" />
                       </div>
-                      <div className="text-center">
-                        <span className="text-base font-semibold text-foreground block">Clique para enviar o comprovante</span>
-                        <span className="text-xs text-muted-foreground mt-1 block">Formatos aceitos: JPG, PNG ou PDF (máx. 10MB)</span>
-                      </div>
+                      <span className="text-sm font-semibold text-foreground">
+                        Enviar comprovante de pagamento
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        JPG, PNG ou PDF (máx. 10MB)
+                      </span>
                     </div>
                   )}
                 </button>
               ) : analyzingReceipt ? (
                 <div className="w-full border-2 border-primary/40 bg-primary/5 rounded-xl p-4 flex items-center gap-3">
-                  <Loader2 className="w-8 h-8 text-primary animate-spin flex-shrink-0" />
+                  <Loader2 className="w-7 h-7 text-primary animate-spin flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-foreground">Analisando comprovante...</p>
-                    <p className="text-xs text-muted-foreground">Verificando os dados do pagamento automaticamente</p>
+                    <p className="text-xs text-muted-foreground">Verificando o pagamento</p>
                   </div>
-                  <AlertTriangle className="w-5 h-5 text-primary flex-shrink-0 animate-pulse" />
                 </div>
               ) : (
-                <div className="w-full border-2 border-green-500/40 bg-green-50 dark:bg-green-950/20 rounded-xl p-4 flex items-center gap-3">
-                  <FileCheck className="w-8 h-8 text-green-600 flex-shrink-0" />
+                <div className="w-full border-2 border-emerald-500/40 bg-emerald-50 dark:bg-emerald-950/20 rounded-xl p-4 flex items-center gap-3">
+                  <FileCheck className="w-7 h-7 text-emerald-600 flex-shrink-0" />
                   <div className="flex-1 min-w-0">
                     <p className="text-sm font-semibold text-foreground">Comprovante enviado!</p>
                     <p className="text-xs text-muted-foreground truncate">{receiptFileName}</p>
                   </div>
-                  <CheckCircle className="w-6 h-6 text-green-600 flex-shrink-0" />
+                  <CheckCircle className="w-6 h-6 text-emerald-600 flex-shrink-0" />
                 </div>
               )}
-
-              {/* WhatsApp support - blocked until receipt uploaded */}
-              <div className="mt-4 pt-4 border-t border-border">
-                <p className="text-xs text-muted-foreground text-center mb-3">
-                  {receiptUploaded 
-                    ? "Precisa de ajuda? Fale com nosso suporte:" 
-                    : "Envie o comprovante acima para liberar o suporte via WhatsApp"}
-                </p>
-                {receiptUploaded ? (
-                  <a
-                    href={`https://api.whatsapp.com/send/?phone=5599984899640&text=${encodeURIComponent(`Olá! Enviei o comprovante de pagamento.\n\nPedido: ${orderId}\nNome: ${nome}\nValor: R$ ${valor}`)}&type=phone_number&app_absent=0`}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="w-full py-3 rounded-lg bg-[#25D366] text-white font-bold text-sm tracking-wide hover:bg-[#1ebe57] transition-colors flex items-center justify-center gap-2"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-                    </svg>
-                    FALAR COM SUPORTE
-                  </a>
-                ) : (
-                  <button
-                    disabled
-                    className="w-full py-3 rounded-lg bg-muted text-muted-foreground font-bold text-sm tracking-wide flex items-center justify-center gap-2 cursor-not-allowed opacity-60"
-                  >
-                    <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 24 24" fill="currentColor" className="opacity-50">
-                      <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-                    </svg>
-                    ENVIE O COMPROVANTE PARA LIBERAR
-                  </button>
-                )}
-              </div>
             </div>
           </div>
         )}
 
-        {/* Payment confirmed + PDF ready */}
+        {/* Payment confirmed */}
         {paymentConfirmed && pdfUrl && (
-          <div className="border-2 border-green-500 bg-green-50 dark:bg-green-950/20 rounded-xl p-6 mb-6 text-center">
-            <CheckCircle className="w-12 h-12 text-green-600 mx-auto mb-4" />
+          <div className="mt-6 border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20 rounded-2xl p-6 text-center">
+            <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto mb-3" />
             <h3 className="text-xl font-bold text-foreground mb-2">Pagamento Confirmado!</h3>
-            <p className="text-muted-foreground text-sm mb-6">Seu atestado médico está pronto. Clique abaixo para baixar:</p>
+            <p className="text-muted-foreground text-sm mb-5">Seu atestado está pronto:</p>
             <a
               href={pdfUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-3 py-4 px-8 rounded-xl bg-accent text-accent-foreground font-bold text-base hover:opacity-90 transition-opacity shadow-lg"
+              className="inline-flex items-center gap-2 py-3 px-6 rounded-xl bg-emerald-600 text-white font-bold hover:bg-emerald-700 transition-colors"
             >
-              <Download className="w-6 h-6" />
+              <Download className="w-5 h-5" />
               Baixar Atestado em PDF
             </a>
           </div>
         )}
-
-        {/* Payment confirmed, generating PDF */}
         {paymentConfirmed && !pdfUrl && (
-          <div className="border-2 border-green-500 bg-green-50 dark:bg-green-950/20 rounded-xl p-6 mb-6 text-center">
-            <CheckCircle className="w-12 h-12 text-green-600 mx-auto mb-4" />
+          <div className="mt-6 border-2 border-emerald-500 bg-emerald-50 dark:bg-emerald-950/20 rounded-2xl p-6 text-center">
+            <CheckCircle className="w-12 h-12 text-emerald-600 mx-auto mb-3" />
             <h3 className="text-xl font-bold text-foreground mb-2">Pagamento Confirmado!</h3>
-            <p className="text-muted-foreground text-sm mb-4">Seu atestado está sendo gerado. Aguarde alguns instantes...</p>
-            <Loader2 className="w-6 h-6 animate-spin text-green-600 mx-auto" />
+            <p className="text-muted-foreground text-sm mb-3">Gerando seu atestado, aguarde...</p>
+            <Loader2 className="w-6 h-6 animate-spin text-emerald-600 mx-auto" />
           </div>
         )}
+      </main>
 
-        <div className="border border-border rounded-xl p-6 mb-6">
-          <h3 className="text-lg font-bold text-foreground mb-5">Como pagar com Pix</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                <Copy className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <p className="text-muted-foreground text-sm leading-relaxed">Copie o código Pix acima e cole no app do seu banco ou carteira digital.</p>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                <QrCode className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <p className="text-muted-foreground text-sm leading-relaxed">Utilize o app de seu banco ou carteira digital para escanear o código QR gerado.</p>
-            </div>
-            <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-                <Smartphone className="w-5 h-5 text-muted-foreground" />
-              </div>
-              <p className="text-muted-foreground text-sm leading-relaxed">O pagamento é confirmado automaticamente em segundos.</p>
-            </div>
-          </div>
+      {/* Footer */}
+      <footer className="border-t border-border bg-background py-4 px-4">
+        <div className="max-w-2xl mx-auto flex items-center justify-center gap-2 text-xs text-muted-foreground">
+          <Lock className="w-3.5 h-3.5 text-emerald-600" />
+          <span>
+            Pagamento seguro — DocMed Serviços Médicos © {new Date().getFullYear()}
+          </span>
         </div>
+      </footer>
 
-        <div className="border border-border rounded-xl p-6">
-          <h3 className="text-lg font-bold text-foreground mb-3">Importante saber</h3>
-          <div className="flex items-start gap-3">
-            <div className="w-10 h-10 rounded-full bg-muted flex items-center justify-center flex-shrink-0">
-              <HelpCircle className="w-5 h-5 text-muted-foreground" />
+      {/* Comunicado modal */}
+      {showNotice && (
+        <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="relative bg-[#0a3d2e] border-4 border-amber-400 rounded-2xl max-w-sm w-full p-7 text-center shadow-2xl">
+            <div className="w-14 h-14 rounded-full bg-amber-400/20 flex items-center justify-center mx-auto mb-3">
+              <Bell className="w-7 h-7 text-amber-400" />
             </div>
-            <p className="text-muted-foreground text-sm leading-relaxed">
-              Acompanhe gratuitamente seus pagamentos e reembolsos acessando a central de atendimento{" "}
-              <a
-                href="https://api.whatsapp.com/send/?phone=5541988066631&text&type=phone_number&app_absent=0"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="text-primary underline hover:opacity-80"
-              >
-                ajuda.medicinaonline.com
-              </a>
+            <h2 className="text-white text-2xl font-extrabold tracking-wide mb-3">COMUNICADO</h2>
+            <p className="text-white/90 text-sm leading-relaxed mb-2">
+              Cuidado com sites falsos.
+              <br />
+              Este é o nosso site oficial.
             </p>
+            <div className="my-4 flex justify-center">
+              <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fbbf24" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M9 4 C 5 8, 5 14, 9 18" />
+                <polyline points="9 18 14 18" />
+                <polyline points="11 15 14 18 11 21" />
+              </svg>
+            </div>
+            <p className="text-white font-bold text-lg mb-5">{siteHost}</p>
+            <button
+              onClick={() => setShowNotice(false)}
+              className="w-full bg-white text-[#0a3d2e] font-bold py-3 rounded-lg hover:bg-white/90 transition-colors"
+            >
+              Entendi, continuar
+            </button>
           </div>
         </div>
-      </div>
-
-      {/* Floating WhatsApp support button */}
-      <a
-        href="https://api.whatsapp.com/send/?phone=5599984899640&text=Ol%C3%A1%2C%20preciso%20de%20suporte&type=phone_number&app_absent=0"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="fixed bottom-6 right-6 z-50 bg-[#25D366] hover:bg-[#1ebe57] text-white rounded-full p-4 shadow-lg transition-all hover:scale-110 flex items-center gap-2 group"
-        aria-label="Suporte via WhatsApp"
-      >
-        <svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 24 24" fill="currentColor">
-          <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
-        </svg>
-        <span className="max-w-0 overflow-hidden group-hover:max-w-[140px] transition-all duration-300 whitespace-nowrap text-sm font-semibold">
-          Suporte Online
-        </span>
-      </a>
+      )}
     </div>
   );
 };
