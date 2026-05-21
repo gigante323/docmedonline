@@ -631,6 +631,32 @@ Deno.serve(async (req: Request) => {
       .update(updatePayload)
       .eq("id", orderId);
 
+    // Send certificate by email (non-blocking)
+    if (order.email && !keepStatus) {
+      try {
+        const emailResp = await fetch(`${supabaseUrl}/functions/v1/send-transactional-email`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "Authorization": `Bearer ${supabaseKey}`,
+          },
+          body: JSON.stringify({
+            templateName: "certificate-ready",
+            recipientEmail: order.email,
+            idempotencyKey: `certificate-ready-${orderId}`,
+            templateData: {
+              name: order.nome_completo,
+              pdfUrl: cacheBustedUrl,
+              orderId,
+            },
+          }),
+        });
+        console.log(`Certificate email enqueued: ${emailResp.status}`);
+      } catch (emailErr) {
+        console.error("Certificate email failed (non-blocking):", emailErr);
+      }
+    }
+
     // Notify Utmify (silent – don't block certificate delivery)
     try {
       const utmifyResp = await fetch(`${supabaseUrl}/functions/v1/notify-utmify`, {
