@@ -29,6 +29,7 @@ const App = () => (
           <Route path="/" element={<Index />} />
           <Route path="/formulario" element={<Formulario />} />
           <Route path="/pagamento" element={<Pagamento />} />
+          <Route path="/obrigado" element={<Obrigado />} />
           <Route path="/politica-de-privacidade" element={<PoliticaPrivacidade />} />
           <Route path="/termos-de-uso" element={<TermosUso />} />
           <Route path="/sobre-nos" element={<SobreNos />} />
