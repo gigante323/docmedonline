@@ -12,13 +12,13 @@ const TermosUso = () => {
         <h1 className="text-3xl font-bold text-foreground mb-8">Termos de Uso</h1>
 
         <div className="prose prose-sm max-w-none space-y-6 text-foreground/80">
-          <p>Ao utilizar os serviços da <strong>DocMed Online</strong>, você concorda com os termos e condições descritos abaixo. Leia atentamente antes de prosseguir.</p>
+          <p>Ao utilizar os serviços da <strong>Justmed</strong>, você concorda com os termos e condições descritos abaixo. Leia atentamente antes de prosseguir.</p>
 
           <h2 className="text-xl font-semibold text-foreground mt-8">1. Aceitação dos Termos</h2>
           <p>Ao acessar e utilizar este site, você declara ter lido, compreendido e concordado com estes Termos de Uso. Caso não concorde, não utilize nossos serviços.</p>
 
           <h2 className="text-xl font-semibold text-foreground mt-8">2. Descrição dos Serviços</h2>
-          <p>A DocMed Online é uma plataforma que facilita a solicitação de atestados médicos digitais, emitidos por médicos devidamente registrados no Conselho Regional de Medicina (CRM), em conformidade com a legislação brasileira vigente.</p>
+          <p>A Justmed é uma plataforma que facilita a solicitação de atestados médicos digitais, emitidos por médicos devidamente registrados no Conselho Regional de Medicina (CRM), em conformidade com a legislação brasileira vigente.</p>
 
           <h2 className="text-xl font-semibold text-foreground mt-8">3. Responsabilidades do Usuário</h2>
           <ul className="list-disc pl-6 space-y-1">
@@ -35,10 +35,10 @@ const TermosUso = () => {
           <p>O reembolso poderá ser solicitado em até 7 dias após a compra, desde que o atestado não tenha sido utilizado. Solicitações devem ser feitas por e-mail.</p>
 
           <h2 className="text-xl font-semibold text-foreground mt-8">6. Propriedade Intelectual</h2>
-          <p>Todo o conteúdo do site, incluindo textos, imagens, logotipos e design, é de propriedade da DocMed Online e está protegido pelas leis de direitos autorais. É proibida a reprodução sem autorização.</p>
+          <p>Todo o conteúdo do site, incluindo textos, imagens, logotipos e design, é de propriedade da Justmed e está protegido pelas leis de direitos autorais. É proibida a reprodução sem autorização.</p>
 
           <h2 className="text-xl font-semibold text-foreground mt-8">7. Limitação de Responsabilidade</h2>
-          <p>A DocMed Online não se responsabiliza por:</p>
+          <p>A Justmed não se responsabiliza por:</p>
           <ul className="list-disc pl-6 space-y-1">
             <li>Uso indevido dos atestados por parte do usuário</li>
             <li>Interrupções temporárias nos serviços por motivos técnicos</li>

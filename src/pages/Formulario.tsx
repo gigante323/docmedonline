@@ -474,7 +474,7 @@ const Formulario = () => {
     <div className="min-h-screen bg-background flex items-center justify-center p-4">
       <div className="form-step-card w-full">
         <Link to="/" className="flex justify-center mb-6">
-          <img src={logoImg} alt="DocMed Online" className="h-14 w-14 rounded-lg" />
+          <img src={logoImg} alt="Justmed" className="h-14 w-14 rounded-lg" />
         </Link>
 
         {/* Progress bar */}
