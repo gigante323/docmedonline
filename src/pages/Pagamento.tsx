@@ -8,6 +8,7 @@ import { supabase } from "@/integrations/supabase/client";
 
 const Pagamento = () => {
   const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { toast } = useToast();
 
   const savedPayment = useMemo(() => {
