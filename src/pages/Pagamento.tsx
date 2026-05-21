@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useNavigate } from "react-router-dom";
 import { Copy, QrCode, Smartphone, HelpCircle, Download, CheckCircle, Loader2, Upload, FileCheck, ShieldCheck, XCircle, AlertTriangle } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import pixLogo from "@/assets/pix.svg";
