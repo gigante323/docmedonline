@@ -56,6 +56,7 @@ Deno.serve(async (req) => {
       amount: amountCents,
       payment_method: "pix",
       postback_url: postbackUrl,
+      external_id: orderId,
       customer: {
         name: order.nome_completo,
         email: order.email,
