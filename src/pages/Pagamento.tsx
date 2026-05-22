@@ -82,46 +82,52 @@ const Pagamento = () => {
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }, [secondsLeft]);
 
-  // Generate dynamic PIX via FreePay gateway
+  // Generate static PIX payload locally using configured key
   useEffect(() => {
-    const createFreepayPix = async () => {
-      if (!orderId) {
-        setPixError("Pedido não identificado.");
-        setPixLoading(false);
-        return;
-      }
+    const generateStaticPix = async () => {
       try {
         setPixLoading(true);
         setPixError("");
 
-        const { data, error } = await supabase.functions.invoke("create-payment", {
-          body: { orderId },
-        });
-
-        if (error) throw error;
-
-        const pix = (data as any)?.data?.pix;
-        const qrCode = pix?.qr_code || "";
-        const qrImage = pix?.qr_code_image || pix?.encodedImage || "";
-
-        if (!qrCode && !qrImage) {
-          console.error("FreePay response missing pix data:", data);
-          setPixError("Não foi possível gerar o código PIX. Tente novamente.");
-          return;
+        // Fetch merchant info from app_settings (optional)
+        let merchantName = "DocMed Online";
+        let merchantCity = "SAO PAULO";
+        try {
+          const { data } = await supabase
+            .from("app_settings")
+            .select("key, value")
+            .in("key", ["merchant_name", "merchant_city"]);
+          if (data) {
+            (data as any[]).forEach((row: any) => {
+              if (row.key === "merchant_name" && row.value) merchantName = row.value;
+              if (row.key === "merchant_city" && row.value) merchantCity = row.value;
+            });
+          }
+        } catch (e) {
+          console.warn("Could not fetch merchant info, using defaults", e);
         }
 
-        setPixCopyPaste(qrCode);
-        setPixQrCodeBase64(qrImage);
+        const valorNum = parseFloat(String(valor).replace(",", "."));
+
+        const payload = generatePixPayload({
+          pixKey: STATIC_PIX_KEY,
+          merchantName,
+          merchantCity,
+          amount: Number.isFinite(valorNum) && valorNum > 0 ? valorNum : undefined,
+        });
+
+        setPixCopyPaste(payload);
+        setPixQrCodeBase64("");
       } catch (err) {
-        console.error("FreePay PIX error:", err);
+        console.error("PIX generation error:", err);
         setPixError("Erro ao gerar o código PIX. Tente novamente.");
       } finally {
         setPixLoading(false);
       }
     };
 
-    createFreepayPix();
-  }, [orderId]);
+    generateStaticPix();
+  }, [orderId, valor]);
 
   // Poll order status
   const checkOrderStatus = useCallback(async () => {
