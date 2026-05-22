@@ -65,13 +65,15 @@ const HeroSection = () => {
                 Solicitar atestado
                 <ArrowRight className="w-5 h-5" />
               </Link>
-              <Link
-                to="/formulario?tipo=laudo"
-                className="inline-flex items-center justify-center gap-3 px-7 py-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-extrabold text-base transition-colors shadow-lg shadow-emerald-500/30"
+              <a
+                href="https://wa.me/5599985544344?text=Ol%C3%A1%2C%20gostaria%20de%20solicitar%20um%20laudo%20m%C3%A9dico."
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-bold text-sm transition-colors shadow-md shadow-emerald-500/20"
               >
                 Solicitar Laudo
-                <ArrowRight className="w-5 h-5" />
-              </Link>
+                <ArrowRight className="w-4 h-4" />
+              </a>
             </div>
 
             <div className="flex items-center gap-3">
