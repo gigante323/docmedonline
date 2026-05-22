@@ -57,24 +57,38 @@ const HeroSection = () => {
           </p>
 
           <div className="mt-8 flex flex-col sm:flex-row items-center lg:items-start gap-5 lg:gap-6">
-            <Link
-              to="/formulario"
-              className="inline-flex items-center justify-center gap-3 px-7 py-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-extrabold text-base transition-colors shadow-lg shadow-emerald-500/30"
-            >
-              Solicitar atestado
-              <ArrowRight className="w-5 h-5" />
-            </Link>
+            <div className="flex flex-col gap-3 w-full sm:w-auto items-center sm:items-stretch">
+              <Link
+                to="/formulario"
+                className="inline-flex items-center justify-center gap-3 px-7 py-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-extrabold text-base transition-colors shadow-lg shadow-emerald-500/30"
+              >
+                Solicitar atestado
+                <ArrowRight className="w-5 h-5" />
+              </Link>
+              <Link
+                to="/formulario?tipo=laudo"
+                className="inline-flex items-center justify-center gap-3 px-7 py-4 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-emerald-950 font-extrabold text-base transition-colors shadow-lg shadow-emerald-500/30"
+              >
+                Solicitar Laudo
+                <ArrowRight className="w-5 h-5" />
+              </Link>
+            </div>
 
             <div className="flex items-center gap-3">
               <div className="flex -space-x-2">
-                {["#fcd34d", "#a7f3d0", "#fda4af", "#bfdbfe"].map((c, i) => (
-                  <span
+                {[
+                  "https://randomuser.me/api/portraits/women/68.jpg",
+                  "https://randomuser.me/api/portraits/men/32.jpg",
+                  "https://randomuser.me/api/portraits/women/44.jpg",
+                  "https://randomuser.me/api/portraits/men/75.jpg",
+                ].map((src, i) => (
+                  <img
                     key={i}
-                    className="w-9 h-9 rounded-full border-2 border-[#0d3d2e] flex items-center justify-center text-emerald-950"
-                    style={{ background: c }}
-                  >
-                    <UserRound className="w-4 h-4" />
-                  </span>
+                    src={src}
+                    alt={`Avaliação ${i + 1}`}
+                    loading="lazy"
+                    className="w-9 h-9 rounded-full border-2 border-[#0d3d2e] object-cover"
+                  />
                 ))}
               </div>
               <div className="text-left">
