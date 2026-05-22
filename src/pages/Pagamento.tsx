@@ -46,7 +46,6 @@ const Pagamento = () => {
   const [paymentConfirmed, setPaymentConfirmed] = useState(false);
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [polling, setPolling] = useState(true);
-  const [showNotice, setShowNotice] = useState(true);
 
   // FreePay state
   const [pixLoading, setPixLoading] = useState(true);
