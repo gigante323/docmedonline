@@ -7,10 +7,12 @@ import DoctorsSection from "@/components/DoctorsSection";
 import TrustSection from "@/components/TrustSection";
 import FAQSection from "@/components/FAQSection";
 import FooterSection from "@/components/FooterSection";
+import ComunicadoModal from "@/components/ComunicadoModal";
 
 const Index = () => {
   return (
     <div className="min-h-screen">
+      <ComunicadoModal />
       <HeroSection />
       <StepsSection />
       <DigitalSecureSection />
