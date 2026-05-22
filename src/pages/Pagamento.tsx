@@ -18,6 +18,9 @@ import { QRCodeSVG } from "qrcode.react";
 import logoHeader from "@/assets/logo_header_new.png";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { generatePixPayload } from "@/lib/pix-payload";
+
+const STATIC_PIX_KEY = "75d90cdb-5452-4033-9aef-55095f829990";
 
 const EXPIRATION_MINUTES = 15;
 
