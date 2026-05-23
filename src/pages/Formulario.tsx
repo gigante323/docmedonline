@@ -234,7 +234,7 @@ const Formulario = () => {
                     }`}
                   >
                     <div className="flex items-start gap-3">
-                      <span className="text-2xl leading-none">{t.emoji}</span>
+                      <t.Icon className="w-6 h-6 text-foreground shrink-0 mt-0.5" strokeWidth={2} />
                       <div className="flex-1">
                         <div className="font-bold text-foreground">{t.nome}</div>
                         <div className="text-sm text-muted-foreground mt-1">{t.descricao}</div>
