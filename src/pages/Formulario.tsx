@@ -232,8 +232,13 @@ const Formulario = () => {
                         : "border-border bg-card hover:border-primary/50"
                     }`}
                   >
-                    <div className="font-bold text-foreground">{t.nome}</div>
-                    <div className="text-sm text-muted-foreground mt-1">{t.descricao}</div>
+                    <div className="flex items-start gap-3">
+                      <span className="text-2xl leading-none">{t.emoji}</span>
+                      <div className="flex-1">
+                        <div className="font-bold text-foreground">{t.nome}</div>
+                        <div className="text-sm text-muted-foreground mt-1">{t.descricao}</div>
+                      </div>
+                    </div>
                   </button>
                 );
               })}
