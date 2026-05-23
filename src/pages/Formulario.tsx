@@ -7,16 +7,17 @@ import EnderecoStep from "@/components/form/EnderecoStep";
 import MotivoAfastamentoStep from "@/components/form/MotivoAfastamentoStep";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
+import { Briefcase, CalendarCheck, Users, Hospital, GraduationCap, Waves, Dumbbell, PlaneTakeoff, type LucideIcon } from "lucide-react";
 
-const tiposAtestado: { nome: string; descricao: string; emoji: string }[] = [
-  { nome: "Trabalho", descricao: "Justifica ausência e abona faltas no emprego", emoji: "💼" },
-  { nome: "Comparecimento", descricao: "Comprova consulta médica em parte do expediente", emoji: "🩺" },
-  { nome: "Acompanhamento", descricao: "Para quem levou familiar à consulta ou cirurgia", emoji: "👨‍👩‍👧" },
-  { nome: "Internação Hospitalar", descricao: "Comprova período de internação em hospital", emoji: "🏥" },
-  { nome: "Escola/Faculdade/Estágio", descricao: "Justifica falta em aulas, provas ou estágio", emoji: "🎓" },
-  { nome: "Piscina", descricao: "Libera o uso de piscinas em clubes e academias", emoji: "🏊" },
-  { nome: "Aptidão Física", descricao: "Libera academia, corridas e esportes em geral", emoji: "🏋️" },
-  { nome: "Cancelamento de Voo", descricao: "Justifica reembolso ou remarcação de passagem aérea por motivo de saúde", emoji: "✈️" },
+const tiposAtestado: { nome: string; descricao: string; Icon: LucideIcon }[] = [
+  { nome: "Trabalho", descricao: "Justifica ausência e abona faltas no emprego", Icon: Briefcase },
+  { nome: "Comparecimento", descricao: "Comprova consulta médica em parte do expediente", Icon: CalendarCheck },
+  { nome: "Acompanhamento", descricao: "Para quem levou familiar à consulta ou cirurgia", Icon: Users },
+  { nome: "Internação Hospitalar", descricao: "Comprova período de internação em hospital", Icon: Hospital },
+  { nome: "Escola/Faculdade/Estágio", descricao: "Justifica falta em aulas, provas ou estágio", Icon: GraduationCap },
+  { nome: "Piscina", descricao: "Libera o uso de piscinas em clubes e academias", Icon: Waves },
+  { nome: "Aptidão Física", descricao: "Libera academia, corridas e esportes em geral", Icon: Dumbbell },
+  { nome: "Cancelamento de Voo", descricao: "Justifica reembolso ou remarcação de passagem aérea por motivo de saúde", Icon: PlaneTakeoff },
 ];
 
 
