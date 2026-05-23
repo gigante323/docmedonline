@@ -8,15 +8,15 @@ import MotivoAfastamentoStep from "@/components/form/MotivoAfastamentoStep";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
-const tiposAtestado: { nome: string; descricao: string }[] = [
-  { nome: "Trabalho", descricao: "Justifica ausência e abona faltas no emprego" },
-  { nome: "Comparecimento", descricao: "Comprova consulta médica em parte do expediente" },
-  { nome: "Acompanhamento", descricao: "Para quem levou familiar à consulta ou cirurgia" },
-  { nome: "Internação Hospitalar", descricao: "Comprova período de internação em hospital" },
-  { nome: "Escola/Faculdade/Estágio", descricao: "Justifica falta em aulas, provas ou estágio" },
-  { nome: "Piscina", descricao: "Libera o uso de piscinas em clubes e academias" },
-  { nome: "Aptidão Física", descricao: "Libera academia, corridas e esportes em geral" },
-  { nome: "Cancelamento de Voo", descricao: "Justifica reembolso ou remarcação de passagem aérea por motivo de saúde" },
+const tiposAtestado: { nome: string; descricao: string; emoji: string }[] = [
+  { nome: "Trabalho", descricao: "Justifica ausência e abona faltas no emprego", emoji: "💼" },
+  { nome: "Comparecimento", descricao: "Comprova consulta médica em parte do expediente", emoji: "🩺" },
+  { nome: "Acompanhamento", descricao: "Para quem levou familiar à consulta ou cirurgia", emoji: "👨‍👩‍👧" },
+  { nome: "Internação Hospitalar", descricao: "Comprova período de internação em hospital", emoji: "🏥" },
+  { nome: "Escola/Faculdade/Estágio", descricao: "Justifica falta em aulas, provas ou estágio", emoji: "🎓" },
+  { nome: "Piscina", descricao: "Libera o uso de piscinas em clubes e academias", emoji: "🏊" },
+  { nome: "Aptidão Física", descricao: "Libera academia, corridas e esportes em geral", emoji: "🏋️" },
+  { nome: "Cancelamento de Voo", descricao: "Justifica reembolso ou remarcação de passagem aérea por motivo de saúde", emoji: "✈️" },
 ];
 
 
@@ -232,8 +232,13 @@ const Formulario = () => {
                         : "border-border bg-card hover:border-primary/50"
                     }`}
                   >
-                    <div className="font-bold text-foreground">{t.nome}</div>
-                    <div className="text-sm text-muted-foreground mt-1">{t.descricao}</div>
+                    <div className="flex items-start gap-3">
+                      <span className="text-2xl leading-none">{t.emoji}</span>
+                      <div className="flex-1">
+                        <div className="font-bold text-foreground">{t.nome}</div>
+                        <div className="text-sm text-muted-foreground mt-1">{t.descricao}</div>
+                      </div>
+                    </div>
                   </button>
                 );
               })}
