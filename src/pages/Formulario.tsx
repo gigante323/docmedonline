@@ -8,11 +8,15 @@ import MotivoAfastamentoStep from "@/components/form/MotivoAfastamentoStep";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 
-const tiposAtestado = [
-  "Atestado para Trabalho",
-  "Atestado de Comparecimento",
-  "Atestado Escolar",
-  "Atestado de Piscina",
+const tiposAtestado: { nome: string; descricao: string }[] = [
+  { nome: "Trabalho", descricao: "Justifica ausência e abona faltas no emprego" },
+  { nome: "Comparecimento", descricao: "Comprova consulta médica em parte do expediente" },
+  { nome: "Acompanhamento", descricao: "Para quem levou familiar à consulta ou cirurgia" },
+  { nome: "Internação Hospitalar", descricao: "Comprova período de internação em hospital" },
+  { nome: "Escola/Faculdade/Estágio", descricao: "Justifica falta em aulas, provas ou estágio" },
+  { nome: "Piscina", descricao: "Libera o uso de piscinas em clubes e academias" },
+  { nome: "Aptidão Física", descricao: "Libera academia, corridas e esportes em geral" },
+  { nome: "Cancelamento de Voo", descricao: "Justifica reembolso ou remarcação de passagem aérea por motivo de saúde" },
 ];
 
 
@@ -212,18 +216,28 @@ const Formulario = () => {
       case 1:
         return (
           <div>
-            <h2 className="text-2xl font-bold text-foreground mb-4">Tipo de Atestado</h2>
-            <label className="block text-foreground font-medium mb-2">Selecione o tipo de atestado:</label>
-            <select
-              value={formData.tipoAtestado}
-              onChange={(e) => updateField("tipoAtestado", e.target.value)}
-              className="w-full border border-input rounded-lg p-3 bg-card text-foreground"
-            >
-              <option value="">Selecione</option>
-              {tiposAtestado.map((t) => (
-                <option key={t} value={t}>{t}</option>
-              ))}
-            </select>
+            <h2 className="text-2xl font-bold text-foreground mb-2">Tipo de Atestado</h2>
+            <p className="text-muted-foreground mb-4">Selecione o tipo de atestado que você precisa:</p>
+            <div className="space-y-3">
+              {tiposAtestado.map((t) => {
+                const selected = formData.tipoAtestado === t.nome;
+                return (
+                  <button
+                    type="button"
+                    key={t.nome}
+                    onClick={() => updateField("tipoAtestado", t.nome)}
+                    className={`w-full text-left rounded-xl p-4 border-2 transition-all ${
+                      selected
+                        ? "border-primary bg-primary/5 ring-2 ring-primary/20"
+                        : "border-border bg-card hover:border-primary/50"
+                    }`}
+                  >
+                    <div className="font-bold text-foreground">{t.nome}</div>
+                    <div className="text-sm text-muted-foreground mt-1">{t.descricao}</div>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         );
       case 2: {
