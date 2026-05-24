@@ -18,9 +18,7 @@ import { QRCodeSVG } from "qrcode.react";
 import logoHeader from "@/assets/logo_header_new.png";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
-import { generatePixPayload } from "@/lib/pix-payload";
 
-const STATIC_PIX_KEY = "75d90cdb-5452-4033-9aef-55095f829990";
 
 const EXPIRATION_MINUTES = 15;
 
@@ -81,52 +79,56 @@ const Pagamento = () => {
     return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
   }, [secondsLeft]);
 
-  // Generate static PIX payload locally using configured key
+  // Generate dynamic PIX via FreePay gateway (create-payment edge function)
   useEffect(() => {
-    const generateStaticPix = async () => {
+    if (!orderId) {
+      setPixLoading(false);
+      setPixError("Pedido não encontrado. Refaça o pedido.");
+      return;
+    }
+
+    let cancelled = false;
+    const createPixCharge = async () => {
       try {
         setPixLoading(true);
         setPixError("");
 
-        // Fetch merchant info from app_settings (optional)
-        let merchantName = "DocMed Online";
-        let merchantCity = "SAO PAULO";
-        try {
-          const { data } = await supabase
-            .from("app_settings")
-            .select("key, value")
-            .in("key", ["merchant_name", "merchant_city"]);
-          if (data) {
-            (data as any[]).forEach((row: any) => {
-              if (row.key === "merchant_name" && row.value) merchantName = row.value;
-              if (row.key === "merchant_city" && row.value) merchantCity = row.value;
-            });
-          }
-        } catch (e) {
-          console.warn("Could not fetch merchant info, using defaults", e);
-        }
-
-        const valorNum = parseFloat(String(valor).replace(",", "."));
-
-        const payload = generatePixPayload({
-          pixKey: STATIC_PIX_KEY,
-          merchantName,
-          merchantCity,
-          amount: Number.isFinite(valorNum) && valorNum > 0 ? valorNum : undefined,
+        const { data, error } = await supabase.functions.invoke("create-payment", {
+          body: { orderId },
         });
 
-        setPixCopyPaste(payload);
-        setPixQrCodeBase64("");
+        if (cancelled) return;
+
+        if (error) {
+          console.error("create-payment error:", error);
+          setPixError("Erro ao gerar o código PIX. Tente novamente.");
+          return;
+        }
+
+        const code = data?.pixCopyPaste || "";
+        const qrB64 = data?.pixQrCodeBase64 || "";
+        if (!code && !qrB64) {
+          console.error("FreePay response missing pix data:", data);
+          setPixError("Não foi possível obter o código PIX. Tente novamente.");
+          return;
+        }
+
+        setPixCopyPaste(code);
+        setPixQrCodeBase64(qrB64);
       } catch (err) {
         console.error("PIX generation error:", err);
-        setPixError("Erro ao gerar o código PIX. Tente novamente.");
+        if (!cancelled) setPixError("Erro ao gerar o código PIX. Tente novamente.");
       } finally {
-        setPixLoading(false);
+        if (!cancelled) setPixLoading(false);
       }
     };
 
-    generateStaticPix();
-  }, [orderId, valor]);
+    createPixCharge();
+    return () => {
+      cancelled = true;
+    };
+  }, [orderId]);
+
 
   // Poll order status
   const checkOrderStatus = useCallback(async () => {
