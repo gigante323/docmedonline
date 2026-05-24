@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Settings, Save, Loader2, Key, ImageIcon, Upload } from "lucide-react";
+import AdminAllowedIpsCard from "./AdminAllowedIpsCard";
 
 const AdminSettingsTab = () => {
   const [pixKey, setPixKey] = useState("");
@@ -223,6 +224,8 @@ const AdminSettingsTab = () => {
             <><Save className="w-4 h-4" /> Salvar Configurações</>
           )}
         </button>
+
+        <AdminAllowedIpsCard />
       </div>
     </div>
   );
