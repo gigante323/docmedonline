@@ -556,6 +556,43 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
     x: (width - cidW) / 2, y: footerBaseY - 33, size: 6, font: helvetica, color: labelGray,
   });
 
+  // Marca d'água de prévia (desenhada por cima de todo o conteúdo)
+  if (preview) {
+    const { degrees } = await import("npm:pdf-lib@1.17.1");
+    const watermarkColor = rgb(0.85, 0.15, 0.15);
+    const wmText = "PREVIA - AGUARDANDO PAGAMENTO";
+    const wmSize = 34;
+    const wmFont = helveticaBold;
+    const wmW = wmFont.widthOfTextAtSize(wmText, wmSize);
+    // Desenha 3 faixas diagonais cobrindo a página
+    const positions = [
+      { x: 40, y: height * 0.25 },
+      { x: 20, y: height * 0.55 },
+      { x: 0,  y: height * 0.85 },
+    ];
+    for (const pos of positions) {
+      page.drawText(wmText, {
+        x: pos.x,
+        y: pos.y,
+        size: wmSize,
+        font: wmFont,
+        color: watermarkColor,
+        opacity: 0.22,
+        rotate: degrees(30),
+      });
+      // Segunda passagem para reforço visual
+      page.drawText(wmText, {
+        x: pos.x + wmW * 0.15,
+        y: pos.y - 24,
+        size: wmSize,
+        font: wmFont,
+        color: watermarkColor,
+        opacity: 0.18,
+        rotate: degrees(30),
+      });
+    }
+  }
+
   return await pdfDoc.save();
 }
 
