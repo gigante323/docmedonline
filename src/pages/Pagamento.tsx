@@ -217,7 +217,10 @@ const Pagamento = () => {
 
       const { data: urlData } = supabase.storage.from("receipts").getPublicUrl(fileName);
 
-      await supabase.from("orders").update({ receipt_url: urlData.publicUrl }).eq("id", orderId);
+      await supabase.functions.invoke("order-lookup", {
+        body: { action: "submit-receipt", orderId, receiptUrl: urlData.publicUrl },
+      });
+
 
       setReceiptUploaded(true);
       setReceiptFileName(file.name);
