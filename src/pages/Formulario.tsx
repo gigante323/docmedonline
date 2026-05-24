@@ -445,38 +445,41 @@ const Formulario = () => {
       case 8:
         return (
           <div>
-            <h2 className="text-2xl font-bold text-foreground mb-4">Modelo do Atestado</h2>
-            <div className="bg-accent/10 rounded-xl p-4 mb-6">
+            <h2 className="text-2xl font-bold text-foreground mb-4">Prévia do seu Atestado</h2>
+            <div className="bg-accent/10 rounded-xl p-4 mb-4">
               <p className="text-foreground text-sm leading-relaxed">
-                ✅ <strong>Seu atestado será emitido no modelo digital da clínica parceira de sua cidade, com QR Code válido e assinatura digital do médico</strong>, contendo todas as suas informações pessoais e os dados da unidade médica da sua cidade. Possuímos clínicas parceiras em todo o Brasil, garantindo autenticidade e aceitação nacional.
+                ✅ <strong>Confira abaixo a prévia do seu atestado</strong> com os dados que você preencheu. Essa versão tem marca d'água. O documento oficial, sem marca d'água e com QR Code válido, é liberado após a confirmação do pagamento.
               </p>
             </div>
-            <div className="flex justify-center mb-6">
-              <div className="relative w-full max-w-md">
-                {!modeloLoaded && (
-                  <div
-                    className="absolute inset-0 flex flex-col items-center justify-center bg-muted/40 rounded-xl border border-border animate-pulse"
-                    style={{ aspectRatio: "576 / 800" }}
-                  >
+            <div className="flex justify-center mb-4">
+              <div className="relative w-full max-w-md rounded-xl overflow-hidden border border-border shadow-lg bg-muted/40" style={{ aspectRatio: "595 / 842" }}>
+                {(previewLoading || !previewUrl) && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
                     <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
-                    <span className="text-sm font-medium text-muted-foreground">Carregando modelo de atestado...</span>
+                    <span className="text-sm font-medium text-muted-foreground">Gerando prévia do atestado...</span>
                   </div>
                 )}
-                <img
-                  src={modeloAtestadoImg}
-                  alt="Modelo UNIMED - Atestado Digital"
-                  className={`w-full rounded-xl shadow-lg border border-border transition-opacity duration-300 ${modeloLoaded ? "opacity-100" : "opacity-0"}`}
-                  width={576}
-                  height={800}
-                  onLoad={() => setModeloLoaded(true)}
-                />
+                {previewUrl && (
+                  <iframe
+                    key={previewUrl}
+                    src={`${previewUrl}#toolbar=0&navpanes=0&view=FitH`}
+                    title="Prévia do atestado"
+                    className="absolute inset-0 w-full h-full"
+                  />
+                )}
               </div>
             </div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-accent text-lg">📄</span>
-              <span className="text-foreground font-semibold text-sm">Modelo Digital com QR Code Válido</span>
-            </div>
-            <p className="text-muted-foreground text-xs">O atestado incluirá os dados da unidade médica da sua cidade</p>
+            {previewUrl && (
+              <a
+                href={previewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="block text-center text-primary text-sm underline mb-2"
+              >
+                Abrir prévia em nova aba
+              </a>
+            )}
+            <p className="text-muted-foreground text-xs text-center">A marca d'água será removida automaticamente após o pagamento.</p>
           </div>
         );
       case 9:
