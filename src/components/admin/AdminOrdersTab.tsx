@@ -218,35 +218,6 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
         >
           <RefreshCw className="w-4 h-4 text-muted-foreground" />
         </button>
-        <AlertDialog>
-          <AlertDialogTrigger asChild>
-            <button
-              className="px-3 py-2 rounded-lg border border-destructive text-destructive hover:bg-destructive/10 transition-colors text-sm flex items-center gap-1"
-              disabled={filtered.length === 0}
-            >
-              <Trash2 className="w-4 h-4" />
-              Apagar Todos
-            </button>
-          </AlertDialogTrigger>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Apagar todos os pedidos visíveis?</AlertDialogTitle>
-              <AlertDialogDescription>
-                Esta ação irá apagar {filtered.length} pedido(s) da aba atual. Essa ação não pode ser desfeita.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancelar</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={handleDeleteAll}
-                disabled={deletingAll}
-                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-              >
-                {deletingAll ? "Apagando..." : "Apagar Todos"}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
       </div>
 
       {/* Stats */}
@@ -389,13 +360,6 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
                               <Download className="w-4 h-4" />
                             </a>
                           )}
-                          <button
-                            onClick={() => setDeleteTarget(order.id)}
-                            className="p-1.5 rounded-md bg-red-50 text-red-600 hover:bg-red-100 transition-colors"
-                            title="Apagar pedido"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
                         </div>
                       </TableCell>
                     </TableRow>
@@ -486,24 +450,6 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
           </div>
         </DialogContent>
       </Dialog>
-
-      {/* Delete Confirmation */}
-      <AlertDialog open={!!deleteTarget} onOpenChange={(open) => !open && setDeleteTarget(null)}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Apagar pedido?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Esta ação não pode ser desfeita. O pedido será removido permanentemente.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={handleDelete} className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-              Apagar
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };
