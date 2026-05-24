@@ -141,7 +141,36 @@ const Formulario = () => {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [previewUrl, setPreviewUrl] = useState<string | null>(() => sessionStorage.getItem("preview_url"));
-  const [previewLoading, setPreviewLoading] = useState(false);
+  const [, setPreviewLoading] = useState(false);
+  const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
+
+  // Baixa o PDF como blob (object URL same-origin) para evitar bloqueio do
+  // Chrome ao tentar renderizar PDFs do storage.googleapis.com em iframe.
+  useEffect(() => {
+    if (!previewUrl) {
+      setPreviewBlobUrl(null);
+      return;
+    }
+    let cancelled = false;
+    let createdUrl: string | null = null;
+    (async () => {
+      try {
+        const res = await fetch(previewUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (cancelled) return;
+        createdUrl = URL.createObjectURL(blob);
+        setPreviewBlobUrl(createdUrl);
+      } catch (e) {
+        console.error("Falha ao baixar prévia", e);
+        if (!cancelled) setPreviewBlobUrl(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [previewUrl]);
 
   const validateStep = useCallback((): boolean => {
     const newErrors: Record<string, string> = {};
@@ -293,11 +322,11 @@ const Formulario = () => {
     }
   }, [formData]);
 
-  const next = async () => {
+  const next = () => {
     if (!validateStep()) return;
     if (step === 7) {
-      const ok = await ensureOrderAndPreview();
-      if (!ok) return;
+      // Dispara a geração da prévia em background e já avança para a etapa 8.
+      void ensureOrderAndPreview();
     }
     setStep((s) => Math.min(s + 1, totalSteps));
   };
@@ -446,16 +475,16 @@ const Formulario = () => {
             </div>
             <div className="flex justify-center mb-4">
               <div className="relative w-full max-w-md rounded-xl overflow-hidden border border-border shadow-lg bg-muted/40" style={{ aspectRatio: "595 / 842" }}>
-                {(previewLoading || !previewUrl) && (
+                {!previewBlobUrl && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
                     <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
                     <span className="text-sm font-medium text-muted-foreground">Gerando prévia do atestado...</span>
                   </div>
                 )}
-                {previewUrl && (
+                {previewBlobUrl && (
                   <iframe
-                    key={previewUrl}
-                    src={`${previewUrl}#toolbar=0&navpanes=0&view=FitH`}
+                    key={previewBlobUrl}
+                    src={`${previewBlobUrl}#toolbar=0&navpanes=0&view=FitH`}
                     title="Prévia do atestado"
                     className="absolute inset-0 w-full h-full"
                   />
@@ -618,10 +647,10 @@ const Formulario = () => {
             )}
             <button
               onClick={next}
-              disabled={!isStepComplete || previewLoading}
-              className={`flex-1 rounded-xl py-3 px-6 font-bold text-primary-foreground transition-all ${isStepComplete && !previewLoading ? "bg-primary hover:bg-primary/90 cursor-pointer" : "bg-muted-foreground/40 cursor-not-allowed opacity-60"}`}
+              disabled={!isStepComplete}
+              className={`flex-1 rounded-xl py-3 px-6 font-bold text-primary-foreground transition-all ${isStepComplete ? "bg-primary hover:bg-primary/90 cursor-pointer" : "bg-muted-foreground/40 cursor-not-allowed opacity-60"}`}
             >
-              {previewLoading && step === 7 ? "Gerando prévia..." : "Próximo"}
+              Próximo
             </button>
           </div>
         )}
