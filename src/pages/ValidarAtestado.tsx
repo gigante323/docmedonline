@@ -232,7 +232,7 @@ const ValidarAtestado = () => {
           <div className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <InfoItem label="Paciente" value={order.nome_completo} />
-              <InfoItem label="CPF" value={formatCPF(order.cpf)} />
+              <InfoItem label="CPF" value={order.cpf || "—"} />
               <InfoItem label="Data de Nascimento" value={formatDate(order.data_nascimento)} />
             </div>
           </div>
