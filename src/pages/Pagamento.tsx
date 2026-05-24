@@ -162,38 +162,9 @@ const Pagamento = () => {
     return () => clearInterval(interval);
   }, [polling, orderId, checkOrderStatus]);
 
-  // Realtime
-  useEffect(() => {
-    if (!orderId) return;
-    const channel = supabase
-      .channel(`order-${orderId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "orders",
-          filter: `id=eq.${orderId}`,
-        },
-        (payload: any) => {
-          const newStatus = payload.new?.status;
-          const newPdfUrl = payload.new?.pdf_url;
-          if (newStatus === "paid" || newStatus === "approved" || newStatus === "completed") {
-            setPaymentConfirmed(true);
-            if (newPdfUrl) {
-              setPdfUrl(newPdfUrl);
-              setPolling(false);
-              setGeneratingPdf(false);
-            }
-          }
-        },
-      )
-      .subscribe();
+  // Realtime is no longer available for anonymous users; the polling above
+  // (checkOrderStatus → check-payment edge function every 2s) handles updates.
 
-    return () => {
-      supabase.removeChannel(channel);
-    };
-  }, [orderId]);
 
   // Redirect to thank-you page
   useEffect(() => {
