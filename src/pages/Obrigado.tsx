@@ -13,7 +13,8 @@ const Obrigado = () => {
   const [pdfUrl, setPdfUrl] = useState<string | null>(null);
   const [loadingPdf, setLoadingPdf] = useState(true);
 
-  // Fetch order info (email + pdf_url) and subscribe to updates
+  // Fetch order info (email + pdf_url) via secure edge function and poll
+  // until the PDF is available. Realtime is no longer used for anon clients.
   useEffect(() => {
     if (!orderId) {
       setLoadingPdf(false);
@@ -23,56 +24,29 @@ const Obrigado = () => {
     let cancelled = false;
 
     const fetchOrder = async () => {
-      const { data } = await supabase
-        .from("orders")
-        .select("email, pdf_url")
-        .eq("id", orderId)
-        .single();
-      if (cancelled) return;
-      if (data?.email && !email) setEmail(data.email);
-      if (data?.pdf_url) {
+      const { data } = await supabase.functions.invoke("order-lookup", {
+        body: { action: "get-status", orderId },
+      });
+      if (cancelled || !data) return;
+      if (data.email && !email) setEmail(data.email);
+      if (data.pdf_url) {
         setPdfUrl(data.pdf_url);
         setLoadingPdf(false);
       }
     };
     fetchOrder();
 
-    // Poll until pdf_url available (in case email/PDF still generating)
     const interval = setInterval(async () => {
-      const { data } = await supabase
-        .from("orders")
-        .select("pdf_url")
-        .eq("id", orderId)
-        .single();
-      if (cancelled) return;
-      if (data?.pdf_url) {
+      const { data } = await supabase.functions.invoke("order-lookup", {
+        body: { action: "get-status", orderId },
+      });
+      if (cancelled || !data) return;
+      if (data.pdf_url) {
         setPdfUrl(data.pdf_url);
         setLoadingPdf(false);
         clearInterval(interval);
       }
-    }, 2500);
-
-    // Realtime updates
-    const channel = supabase
-      .channel(`obrigado-${orderId}`)
-      .on(
-        "postgres_changes",
-        {
-          event: "UPDATE",
-          schema: "public",
-          table: "orders",
-          filter: `id=eq.${orderId}`,
-        },
-        (payload: any) => {
-          const newPdfUrl = payload.new?.pdf_url;
-          if (newPdfUrl) {
-            setPdfUrl(newPdfUrl);
-            setLoadingPdf(false);
-            clearInterval(interval);
-          }
-        }
-      )
-      .subscribe();
+    }, 3000);
 
     // Safety timeout (stop spinner after 30s even without pdf)
     const stopSpinner = setTimeout(() => setLoadingPdf(false), 30000);
@@ -81,9 +55,9 @@ const Obrigado = () => {
       cancelled = true;
       clearInterval(interval);
       clearTimeout(stopSpinner);
-      supabase.removeChannel(channel);
     };
   }, [orderId, email]);
+
 
   const firstName = (nome || "").split(" ")[0] || "Paciente";
   const maskedEmail = email

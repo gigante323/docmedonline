@@ -21,17 +21,11 @@ const ValidarAtestado = () => {
   useEffect(() => {
     const tryFallback = async () => {
       if (!id) return;
-      const { data, error } = await supabase
-        .from("orders")
-        .select("id, source")
-        .eq("id", id)
-        .maybeSingle();
-
-      if (error || !data) {
-        toast.error("Não foi possível validar este documento. Tente novamente.");
-        return;
-      }
-      if (data.source === "vercel") {
+      const { data, error } = await supabase.functions.invoke("order-lookup", {
+        body: { action: "validate-by-id", orderId: id },
+      });
+      if (error || !data?.order) return;
+      if (data.order.source === "vercel") {
         toast.info("Redirecionando para validação...");
         navigate(`/validar-vercel/${id}`, { replace: true });
       }
@@ -58,23 +52,17 @@ const ValidarAtestado = () => {
     setCpfError("");
     setNotFound(false);
 
-    // Build all possible CPF formats to match what's stored in DB
-    const formattedCpf = `${digits.slice(0,3)}.${digits.slice(3,6)}.${digits.slice(6,9)}-${digits.slice(9)}`;
+    const { data, error: err } = await supabase.functions.invoke("order-lookup", {
+      body: { action: "validate-by-cpf", cpf: digits },
+    });
 
-    const { data: results, error: err } = await supabase
-      .from("orders")
-      .select("id, nome_completo, cpf, data_nascimento, data_inicio, dias_afastamento, doenca, tipo_atestado, unidade_nome, unidade_endereco, cidade, estado, created_at, status")
-      .or(`cpf.eq.${digits},cpf.eq.${formattedCpf}`)
-      .order("created_at", { ascending: false })
-      .limit(1);
-
-    if (err || !results || results.length === 0) {
+    if (err || !data?.order) {
       setNotFound(true);
       setLoading(false);
       return;
     }
 
-    const found = results[0];
+    const found = data.order;
     setOrder(found);
 
     const { data: drData } = await supabase
@@ -88,6 +76,7 @@ const ValidarAtestado = () => {
     setVerified(true);
     setLoading(false);
   };
+
 
   const formatDate = (d: string) => {
     try {
@@ -243,7 +232,7 @@ const ValidarAtestado = () => {
           <div className="p-6">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               <InfoItem label="Paciente" value={order.nome_completo} />
-              <InfoItem label="CPF" value={formatCPF(order.cpf)} />
+              <InfoItem label="CPF" value={order.cpf || "—"} />
               <InfoItem label="Data de Nascimento" value={formatDate(order.data_nascimento)} />
             </div>
           </div>
