@@ -140,15 +140,8 @@ const Formulario = () => {
   };
 
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [modeloLoaded, setModeloLoaded] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(() => sessionStorage.getItem("preview_url"));
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewOrderId, setPreviewOrderId] = useState<string | null>(() => {
-    try {
-      const raw = sessionStorage.getItem("last_order");
-      return raw ? (JSON.parse(raw).orderId as string) : null;
-    } catch { return null; }
-  });
 
   const validateStep = useCallback((): boolean => {
     const newErrors: Record<string, string> = {};
