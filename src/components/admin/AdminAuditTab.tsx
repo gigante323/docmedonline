@@ -54,12 +54,9 @@ const AdminAuditTab = () => {
 
   const fetchLogs = async () => {
     setLoading(true);
-    // Mostrar apenas ações de administradores autenticados (changed_by != null).
-    // IPs/ações de clientes que criaram pedidos NÃO aparecem no painel.
     const { data, error } = await supabase
       .from("order_audit_logs")
       .select("*")
-      .not("changed_by", "is", null)
       .order("created_at", { ascending: false })
       .limit(500);
     if (error) {
@@ -69,7 +66,6 @@ const AdminAuditTab = () => {
     }
     setLoading(false);
   };
-
 
   const fetchMyIp = async () => {
     try {
@@ -91,14 +87,10 @@ const AdminAuditTab = () => {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "order_audit_logs" },
         (payload) => {
-          const log = payload.new as AuditLog;
-          // Ignora eventos de clientes (sem changed_by). Só ações de admin.
-          if (!log.changed_by) return;
-          setLogs((prev) => [log, ...prev].slice(0, 500));
+          setLogs((prev) => [payload.new as AuditLog, ...prev].slice(0, 500));
         }
       )
       .subscribe();
-
 
     return () => {
       supabase.removeChannel(channel);
