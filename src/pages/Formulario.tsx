@@ -142,6 +142,35 @@ const Formulario = () => {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [previewUrl, setPreviewUrl] = useState<string | null>(() => sessionStorage.getItem("preview_url"));
   const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
+
+  // Baixa o PDF como blob (object URL same-origin) para evitar bloqueio do
+  // Chrome ao tentar renderizar PDFs do storage.googleapis.com em iframe.
+  useEffect(() => {
+    if (!previewUrl) {
+      setPreviewBlobUrl(null);
+      return;
+    }
+    let cancelled = false;
+    let createdUrl: string | null = null;
+    (async () => {
+      try {
+        const res = await fetch(previewUrl);
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const blob = await res.blob();
+        if (cancelled) return;
+        createdUrl = URL.createObjectURL(blob);
+        setPreviewBlobUrl(createdUrl);
+      } catch (e) {
+        console.error("Falha ao baixar prévia", e);
+        if (!cancelled) setPreviewBlobUrl(null);
+      }
+    })();
+    return () => {
+      cancelled = true;
+      if (createdUrl) URL.revokeObjectURL(createdUrl);
+    };
+  }, [previewUrl]);
 
   const validateStep = useCallback((): boolean => {
     const newErrors: Record<string, string> = {};
