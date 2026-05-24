@@ -446,6 +446,27 @@ const Formulario = () => {
                 const valorDisplay = valorNum.replace(".", ",");
 
                 try {
+                  // Dedupe: se o mesmo CPF + data de início já gerou um pedido
+                  // nesta sessão, reaproveita (não cria outro pedido nem novo PIX).
+                  // Só gera outro se a pessoa mudar a data de início.
+                  const cpfDigits = (formData.cpf || "").replace(/\D/g, "");
+                  const dedupeKey = `${cpfDigits}|${formData.dataInicio}`;
+                  let existing: { orderId: string; key: string } | null = null;
+                  try {
+                    const raw = sessionStorage.getItem("last_order");
+                    existing = raw ? JSON.parse(raw) : null;
+                  } catch { existing = null; }
+
+                  if (existing && existing.key === dedupeKey && existing.orderId) {
+                    sessionStorage.setItem("payment_data", JSON.stringify({
+                      nome: formData.nomeCompleto,
+                      valor: valorDisplay,
+                      orderId: existing.orderId,
+                    }));
+                    navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${existing.orderId}`);
+                    return;
+                  }
+
                   const host = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
                   const orderSource = host.includes("vercel") ? "vercel" : "main";
                   const newOrderId = (typeof crypto !== "undefined" && "randomUUID" in crypto)
@@ -486,6 +507,14 @@ const Formulario = () => {
                   supabase.functions.invoke("generate-certificate", {
                     body: { orderId: newOrderId },
                   }).catch((e) => console.error("generate-certificate failed", e));
+
+                  // Marca este pedido como o "último" para dedupe em reenvios
+                  sessionStorage.setItem("last_order", JSON.stringify({
+                    key: dedupeKey,
+                    orderId: newOrderId,
+                  }));
+                  // Invalida cache de PIX antigo (de outro pedido) para esta sessão
+                  sessionStorage.removeItem("pix_cache");
 
                   // Clear form session data after successful submission
                   sessionStorage.removeItem("form_step");
