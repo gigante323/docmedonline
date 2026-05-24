@@ -7,7 +7,7 @@ import EnderecoStep from "@/components/form/EnderecoStep";
 import MotivoAfastamentoStep from "@/components/form/MotivoAfastamentoStep";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
-import { Briefcase, CalendarCheck, Users, Hospital, GraduationCap, Waves, Dumbbell, PlaneTakeoff, type LucideIcon } from "lucide-react";
+import { Briefcase, CalendarCheck, Users, Hospital, GraduationCap, Waves, Dumbbell, PlaneTakeoff, Loader2, type LucideIcon } from "lucide-react";
 
 const tiposAtestado: { nome: string; descricao: string; Icon: LucideIcon }[] = [
   { nome: "Trabalho", descricao: "Justifica ausência e abona faltas no emprego", Icon: Briefcase },
