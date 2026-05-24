@@ -200,6 +200,10 @@ const Admin = () => {
               <Settings className="w-4 h-4" />
               Configurações
             </TabsTrigger>
+            <TabsTrigger value="audit" className="flex items-center gap-2">
+              <ShieldCheck className="w-4 h-4" />
+              Auditoria
+            </TabsTrigger>
           </TabsList>
 
           <TabsContent value="dashboard">
@@ -216,6 +220,10 @@ const Admin = () => {
 
           <TabsContent value="settings">
             <AdminSettingsTab />
+          </TabsContent>
+
+          <TabsContent value="audit">
+            <AdminAuditTab />
           </TabsContent>
         </Tabs>
       </div>
