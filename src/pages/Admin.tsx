@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { ClipboardList, FileText, LogOut, Settings, LayoutDashboard, Moon, Sun } from "lucide-react";
+import { ClipboardList, FileText, LogOut, Settings, LayoutDashboard, Moon, Sun, ShieldCheck } from "lucide-react";
 import logoImg from "@/assets/logo.png";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
@@ -9,6 +9,7 @@ import AdminOrdersTab from "@/components/admin/AdminOrdersTab";
 import AdminDocumentsTab from "@/components/admin/AdminDocumentsTab";
 import AdminSettingsTab from "@/components/admin/AdminSettingsTab";
 import AdminDashboardTab from "@/components/admin/AdminDashboardTab";
+import AdminAuditTab from "@/components/admin/AdminAuditTab";
 import AdminLogin from "@/components/admin/AdminLogin";
 
 const SALE_SOUND_URL = "https://cdn.pixabay.com/audio/2022/03/10/audio_c9b59f5868.mp3";
