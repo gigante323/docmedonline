@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Loader2, RefreshCw, Shield, Search } from "lucide-react";
 import { toast } from "sonner";
+import { maskIp } from "@/lib/maskIp";
 
 interface AuditLog {
   id: string;
