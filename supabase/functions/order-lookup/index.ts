@@ -135,11 +135,20 @@ Deno.serve(async (req) => {
       if (!orderId || !UUID_RE.test(orderId)) {
         return json(400, { error: "Invalid orderId" });
       }
+      // Accept either a full http(s) URL (legacy) or a storage object key
+      // (e.g. "comprovante_<orderId>.jpg") for the private receipts bucket.
       if (
         typeof receiptUrl !== "string" ||
-        !/^https?:\/\//.test(receiptUrl) ||
-        receiptUrl.length > 2048
+        receiptUrl.length === 0 ||
+        receiptUrl.length > 2048 ||
+        /[\r\n\t]/.test(receiptUrl) ||
+        receiptUrl.includes("..")
       ) {
+        return json(400, { error: "Invalid receiptUrl" });
+      }
+      const isHttp = /^https?:\/\//.test(receiptUrl);
+      const isSafeKey = /^[A-Za-z0-9._\-\/]+$/.test(receiptUrl);
+      if (!isHttp && !isSafeKey) {
         return json(400, { error: "Invalid receiptUrl" });
       }
       const { error } = await supabase
