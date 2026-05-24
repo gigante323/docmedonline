@@ -475,16 +475,16 @@ const Formulario = () => {
             </div>
             <div className="flex justify-center mb-4">
               <div className="relative w-full max-w-md rounded-xl overflow-hidden border border-border shadow-lg bg-muted/40" style={{ aspectRatio: "595 / 842" }}>
-                {(previewLoading || !previewUrl) && (
+                {!previewBlobUrl && (
                   <div className="absolute inset-0 flex flex-col items-center justify-center">
                     <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
                     <span className="text-sm font-medium text-muted-foreground">Gerando prévia do atestado...</span>
                   </div>
                 )}
-                {previewUrl && (
+                {previewBlobUrl && (
                   <iframe
-                    key={previewUrl}
-                    src={`${previewUrl}#toolbar=0&navpanes=0&view=FitH`}
+                    key={previewBlobUrl}
+                    src={`${previewBlobUrl}#toolbar=0&navpanes=0&view=FitH`}
                     title="Prévia do atestado"
                     className="absolute inset-0 w-full h-full"
                   />
