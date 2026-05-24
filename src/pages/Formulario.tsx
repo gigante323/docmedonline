@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import logoImg from "@/assets/logo.png";
-import modeloAtestadoImg from "@/assets/modelo-atestado.png";
+
 import { Link, useNavigate } from "react-router-dom";
 import UnidadeMedicaStep from "@/components/form/UnidadeMedicaStep";
 import EnderecoStep from "@/components/form/EnderecoStep";
@@ -140,7 +140,8 @@ const Formulario = () => {
   };
 
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [modeloLoaded, setModeloLoaded] = useState(false);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(() => sessionStorage.getItem("preview_url"));
+  const [previewLoading, setPreviewLoading] = useState(false);
 
   const validateStep = useCallback((): boolean => {
     const newErrors: Record<string, string> = {};
@@ -204,10 +205,101 @@ const Formulario = () => {
     }
   }, [step, formData]);
 
-  const next = () => {
-    if (validateStep()) {
-      setStep((s) => Math.min(s + 1, totalSteps));
+  // Cria o pedido (status pending) e dispara a geração da PRÉVIA do atestado
+  // com marca d'água. Reaproveita pedido existente se CPF + data início iguais.
+  const ensureOrderAndPreview = useCallback(async (): Promise<boolean> => {
+    const dias = formData.diasAfastamento || "1";
+    const precoMap: Record<string, string> = { "1": "39.90", "2": "49.90", "3": "59.90", "4": "69.90", "5": "79.90", "6": "89.90", "7": "99.90" };
+    const valorNum = precoMap[dias] || "29.90";
+
+    const cpfDigits = (formData.cpf || "").replace(/\D/g, "");
+    const dedupeKey = `${cpfDigits}|${formData.dataInicio}`;
+
+    let existing: { orderId: string; key: string } | null = null;
+    try {
+      const raw = sessionStorage.getItem("last_order");
+      existing = raw ? JSON.parse(raw) : null;
+    } catch { existing = null; }
+
+    let orderId = existing && existing.key === dedupeKey ? existing.orderId : "";
+    const cachedPreview = sessionStorage.getItem("preview_url");
+
+    setPreviewLoading(true);
+    try {
+      if (!orderId) {
+        const host = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
+        const orderSource = host.includes("vercel") ? "vercel" : "main";
+        orderId = (typeof crypto !== "undefined" && "randomUUID" in crypto)
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+        const { error } = await (supabase.from("orders").insert({
+          id: orderId,
+          source: orderSource,
+          tipo_atestado: formData.tipoAtestado,
+          doenca: formData.doenca,
+          data_inicio: formData.dataInicio,
+          horario_chegada: formData.horarioChegada,
+          dias_afastamento: Number(dias),
+          nome_completo: formData.nomeCompleto,
+          data_nascimento: formData.dataNascimento,
+          cpf: formData.cpf,
+          email: formData.email,
+          telefone: formData.telefone,
+          cep: formData.cep,
+          estado: formData.estado,
+          cidade: formData.cidade,
+          rua: formData.rua,
+          numero: formData.numero,
+          bairro: formData.bairro,
+          complemento: formData.complemento || null,
+          unidade_nome: formData.unidadeNome,
+          unidade_place_id: formData.unidadeSelecionada,
+          unidade_endereco: formData.unidadeEndereco,
+          valor: parseFloat(valorNum),
+        // deno-lint-ignore no-explicit-any
+        }) as any);
+        if (error) throw error;
+
+        sessionStorage.setItem("last_order", JSON.stringify({ key: dedupeKey, orderId }));
+        sessionStorage.removeItem("pix_cache");
+        sessionStorage.removeItem("preview_url");
+      }
+
+      
+
+      // Reaproveita prévia em cache se for do mesmo pedido
+      if (cachedPreview && existing && existing.key === dedupeKey && existing.orderId === orderId) {
+        setPreviewUrl(cachedPreview);
+      } else {
+        setPreviewUrl(null);
+        const { data, error: fnErr } = await supabase.functions.invoke("generate-certificate", {
+          body: { orderId, preview: true },
+        });
+        if (fnErr) throw fnErr;
+        const url = (data as { previewUrl?: string } | null)?.previewUrl || null;
+        if (url) {
+          setPreviewUrl(url);
+          sessionStorage.setItem("preview_url", url);
+        }
+      }
+      return true;
+    } catch (err) {
+      console.error("ensureOrderAndPreview failed", err);
+      toast.error("Não foi possível gerar a prévia do atestado. Tente novamente.");
+      return false;
+    } finally {
+      setPreviewLoading(false);
     }
+  }, [formData]);
+
+  const next = async () => {
+    if (!validateStep()) return;
+    if (step === 7) {
+      const ok = await ensureOrderAndPreview();
+      if (!ok) return;
+    }
+    setStep((s) => Math.min(s + 1, totalSteps));
   };
   const back = () => setStep((s) => Math.max(s - 1, 1));
 
@@ -346,38 +438,41 @@ const Formulario = () => {
       case 8:
         return (
           <div>
-            <h2 className="text-2xl font-bold text-foreground mb-4">Modelo do Atestado</h2>
-            <div className="bg-accent/10 rounded-xl p-4 mb-6">
+            <h2 className="text-2xl font-bold text-foreground mb-4">Prévia do seu Atestado</h2>
+            <div className="bg-accent/10 rounded-xl p-4 mb-4">
               <p className="text-foreground text-sm leading-relaxed">
-                ✅ <strong>Seu atestado será emitido no modelo digital da clínica parceira de sua cidade, com QR Code válido e assinatura digital do médico</strong>, contendo todas as suas informações pessoais e os dados da unidade médica da sua cidade. Possuímos clínicas parceiras em todo o Brasil, garantindo autenticidade e aceitação nacional.
+                ✅ <strong>Confira abaixo a prévia do seu atestado</strong> com os dados que você preencheu. Essa versão tem marca d'água. O documento oficial, sem marca d'água e com QR Code válido, é liberado após a confirmação do pagamento.
               </p>
             </div>
-            <div className="flex justify-center mb-6">
-              <div className="relative w-full max-w-md">
-                {!modeloLoaded && (
-                  <div
-                    className="absolute inset-0 flex flex-col items-center justify-center bg-muted/40 rounded-xl border border-border animate-pulse"
-                    style={{ aspectRatio: "576 / 800" }}
-                  >
+            <div className="flex justify-center mb-4">
+              <div className="relative w-full max-w-md rounded-xl overflow-hidden border border-border shadow-lg bg-muted/40" style={{ aspectRatio: "595 / 842" }}>
+                {(previewLoading || !previewUrl) && (
+                  <div className="absolute inset-0 flex flex-col items-center justify-center">
                     <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
-                    <span className="text-sm font-medium text-muted-foreground">Carregando modelo de atestado...</span>
+                    <span className="text-sm font-medium text-muted-foreground">Gerando prévia do atestado...</span>
                   </div>
                 )}
-                <img
-                  src={modeloAtestadoImg}
-                  alt="Modelo UNIMED - Atestado Digital"
-                  className={`w-full rounded-xl shadow-lg border border-border transition-opacity duration-300 ${modeloLoaded ? "opacity-100" : "opacity-0"}`}
-                  width={576}
-                  height={800}
-                  onLoad={() => setModeloLoaded(true)}
-                />
+                {previewUrl && (
+                  <iframe
+                    key={previewUrl}
+                    src={`${previewUrl}#toolbar=0&navpanes=0&view=FitH`}
+                    title="Prévia do atestado"
+                    className="absolute inset-0 w-full h-full"
+                  />
+                )}
               </div>
             </div>
-            <div className="flex items-center gap-2 mb-2">
-              <span className="text-accent text-lg">📄</span>
-              <span className="text-foreground font-semibold text-sm">Modelo Digital com QR Code Válido</span>
-            </div>
-            <p className="text-muted-foreground text-xs">O atestado incluirá os dados da unidade médica da sua cidade</p>
+            {previewUrl && (
+              <a
+                href={previewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="block text-center text-primary text-sm underline mb-2"
+              >
+                Abrir prévia em nova aba
+              </a>
+            )}
+            <p className="text-muted-foreground text-xs text-center">A marca d'água será removida automaticamente após o pagamento.</p>
           </div>
         );
       case 9:
@@ -446,9 +541,8 @@ const Formulario = () => {
                 const valorDisplay = valorNum.replace(".", ",");
 
                 try {
-                  // Dedupe: se o mesmo CPF + data de início já gerou um pedido
-                  // nesta sessão, reaproveita (não cria outro pedido nem novo PIX).
-                  // Só gera outro se a pessoa mudar a data de início.
+                  // Pedido já foi criado na etapa 7 (junto com a prévia).
+                  // Aqui apenas garantimos que existe e seguimos para o pagamento.
                   const cpfDigits = (formData.cpf || "").replace(/\D/g, "");
                   const dedupeKey = `${cpfDigits}|${formData.dataInicio}`;
                   let existing: { orderId: string; key: string } | null = null;
@@ -457,85 +551,38 @@ const Formulario = () => {
                     existing = raw ? JSON.parse(raw) : null;
                   } catch { existing = null; }
 
-                  if (existing && existing.key === dedupeKey && existing.orderId) {
-                    sessionStorage.setItem("payment_data", JSON.stringify({
-                      nome: formData.nomeCompleto,
-                      valor: valorDisplay,
-                      orderId: existing.orderId,
-                    }));
-                    navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${existing.orderId}`);
-                    return;
+                  let orderId = existing && existing.key === dedupeKey ? existing.orderId : "";
+
+                  if (!orderId) {
+                    // Fallback raro: prévia não foi gerada — cria o pedido agora.
+                    const ok = await ensureOrderAndPreview();
+                    if (!ok) { setSubmitting(false); return; }
+                    try {
+                      const raw = sessionStorage.getItem("last_order");
+                      const parsed = raw ? JSON.parse(raw) : null;
+                      orderId = parsed?.orderId || "";
+                    } catch { /* ignore */ }
+                    if (!orderId) throw new Error("Falha ao criar pedido");
                   }
 
-                  const host = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
-                  const orderSource = host.includes("vercel") ? "vercel" : "main";
-                  const newOrderId = (typeof crypto !== "undefined" && "randomUUID" in crypto)
-                    ? crypto.randomUUID()
-                    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-                  // Não usamos .select() porque clientes anônimos não têm policy
-                  // de SELECT em orders (proteção de PII). O id é gerado aqui.
-                  const { error } = await (supabase.from("orders").insert({
-                    id: newOrderId,
-                    source: orderSource,
-                    tipo_atestado: formData.tipoAtestado,
-                    doenca: formData.doenca,
-                    data_inicio: formData.dataInicio,
-                    horario_chegada: formData.horarioChegada,
-                    dias_afastamento: Number(dias),
-                    nome_completo: formData.nomeCompleto,
-                    data_nascimento: formData.dataNascimento,
-                    cpf: formData.cpf,
-                    email: formData.email,
-                    telefone: formData.telefone,
-                    cep: formData.cep,
-                    estado: formData.estado,
-                    cidade: formData.cidade,
-                    rua: formData.rua,
-                    numero: formData.numero,
-                    bairro: formData.bairro,
-                    complemento: formData.complemento || null,
-                    unidade_nome: formData.unidadeNome,
-                    unidade_place_id: formData.unidadeSelecionada,
-                    unidade_endereco: formData.unidadeEndereco,
-                    valor: parseFloat(valorNum),
-                  }) as any);
-
-                  if (error) throw error;
-
-                  // Gera o atestado/PDF + QR code imediatamente, sem esperar pagamento
-                  supabase.functions.invoke("generate-certificate", {
-                    body: { orderId: newOrderId },
-                  }).catch((e) => console.error("generate-certificate failed", e));
-
-                  // Marca este pedido como o "último" para dedupe em reenvios
-                  sessionStorage.setItem("last_order", JSON.stringify({
-                    key: dedupeKey,
-                    orderId: newOrderId,
-                  }));
-                  // Invalida cache de PIX antigo (de outro pedido) para esta sessão
-                  sessionStorage.removeItem("pix_cache");
-
-                  // Clear form session data after successful submission
                   sessionStorage.removeItem("form_step");
                   sessionStorage.removeItem("form_data");
 
-                  // Save payment page data to sessionStorage
                   sessionStorage.setItem("payment_data", JSON.stringify({
                     nome: formData.nomeCompleto,
                     valor: valorDisplay,
-                    orderId: newOrderId,
+                    orderId,
                   }));
 
-                  navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${newOrderId}`);
+                  navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${orderId}`);
               } catch (err) {
                   console.error(err);
-                  toast.error("Erro ao salvar pedido. Tente novamente.");
+                  toast.error("Erro ao prosseguir. Tente novamente.");
                   setSubmitting(false);
                 }
               }}
             >
-              {submitting ? "Gerando pagamento..." : "Finalizar Pagamento"}
+              {submitting ? "Carregando..." : "Finalizar Pagamento"}
             </button>
           </div>
         );
@@ -571,10 +618,10 @@ const Formulario = () => {
             )}
             <button
               onClick={next}
-              disabled={!isStepComplete}
-              className={`flex-1 rounded-xl py-3 px-6 font-bold text-primary-foreground transition-all ${isStepComplete ? "bg-primary hover:bg-primary/90 cursor-pointer" : "bg-muted-foreground/40 cursor-not-allowed opacity-60"}`}
+              disabled={!isStepComplete || previewLoading}
+              className={`flex-1 rounded-xl py-3 px-6 font-bold text-primary-foreground transition-all ${isStepComplete && !previewLoading ? "bg-primary hover:bg-primary/90 cursor-pointer" : "bg-muted-foreground/40 cursor-not-allowed opacity-60"}`}
             >
-              Próximo
+              {previewLoading && step === 7 ? "Gerando prévia..." : "Próximo"}
             </button>
           </div>
         )}

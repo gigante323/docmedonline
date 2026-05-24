@@ -166,7 +166,7 @@ async function generateQRCodePng(data: string): Promise<Uint8Array> {
   return bytes;
 }
 
-async function generatePDF(order: Record<string, unknown>, orderId: string, doctor: { nome: string; crm: string; endereco: string } | null, supabase: any): Promise<Uint8Array> {
+async function generatePDF(order: Record<string, unknown>, orderId: string, doctor: { nome: string; crm: string; endereco: string } | null, supabase: any, preview = false): Promise<Uint8Array> {
   const pdfDoc = await PDFDocument.create();
   const page = pdfDoc.addPage([595.28, 841.89]); // A4
   const { width, height } = page.getSize();
@@ -556,6 +556,43 @@ async function generatePDF(order: Record<string, unknown>, orderId: string, doct
     x: (width - cidW) / 2, y: footerBaseY - 33, size: 6, font: helvetica, color: labelGray,
   });
 
+  // Marca d'água de prévia (desenhada por cima de todo o conteúdo)
+  if (preview) {
+    const { degrees } = await import("npm:pdf-lib@1.17.1");
+    const watermarkColor = rgb(0.85, 0.15, 0.15);
+    const wmText = "PREVIA - AGUARDANDO PAGAMENTO";
+    const wmSize = 34;
+    const wmFont = helveticaBold;
+    const wmW = wmFont.widthOfTextAtSize(wmText, wmSize);
+    // Desenha 3 faixas diagonais cobrindo a página
+    const positions = [
+      { x: 40, y: height * 0.25 },
+      { x: 20, y: height * 0.55 },
+      { x: 0,  y: height * 0.85 },
+    ];
+    for (const pos of positions) {
+      page.drawText(wmText, {
+        x: pos.x,
+        y: pos.y,
+        size: wmSize,
+        font: wmFont,
+        color: watermarkColor,
+        opacity: 0.22,
+        rotate: degrees(30),
+      });
+      // Segunda passagem para reforço visual
+      page.drawText(wmText, {
+        x: pos.x + wmW * 0.15,
+        y: pos.y - 24,
+        size: wmSize,
+        font: wmFont,
+        color: watermarkColor,
+        opacity: 0.18,
+        rotate: degrees(30),
+      });
+    }
+  }
+
   return await pdfDoc.save();
 }
 
@@ -569,7 +606,14 @@ Deno.serve(async (req: Request) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabaseAnon = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    // --- Authorization check: only admins OR internal service-role callers ---
+    const body = await req.json();
+    const { orderId, keepStatus, preview } = body || {};
+    const isPreview = preview === true;
+
+    // --- Authorization check ---
+    // Modo "preview" (chamado pelo cliente final logo após criar o pedido):
+    //   aceita o anon key (qualquer chamada autenticada pelo SDK público).
+    // Modo oficial: continua exigindo service role OU usuário admin.
     const authHeader = req.headers.get("Authorization") || "";
     const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     if (!token) {
@@ -578,7 +622,7 @@ Deno.serve(async (req: Request) => {
       });
     }
     const isServiceRole = token === supabaseKey;
-    if (!isServiceRole) {
+    if (!isServiceRole && !isPreview) {
       const userClient = createClient(supabaseUrl, supabaseAnon, {
         global: { headers: { Authorization: `Bearer ${token}` } },
       });
@@ -597,8 +641,6 @@ Deno.serve(async (req: Request) => {
         });
       }
     }
-
-    const { orderId, keepStatus } = await req.json();
 
     if (!orderId) {
       return new Response(
@@ -631,9 +673,9 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .single();
 
-    const pdfBytes = await generatePDF(order, orderId, doctorData, supabase);
+    const pdfBytes = await generatePDF(order, orderId, doctorData, supabase, isPreview);
 
-    const fileName = `atestado_${orderId}.pdf`;
+    const fileName = isPreview ? `preview_${orderId}.pdf` : `atestado_${orderId}.pdf`;
     const { error: uploadError } = await supabase.storage
       .from("certificates")
       .upload(fileName, pdfBytes, {
@@ -654,6 +696,15 @@ Deno.serve(async (req: Request) => {
       .getPublicUrl(fileName);
 
     const cacheBustedUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+
+    // Modo preview: NÃO atualiza orders, NÃO envia e-mail, NÃO notifica utmify.
+    if (isPreview) {
+      return new Response(
+        JSON.stringify({ previewUrl: cacheBustedUrl }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const updatePayload: Record<string, unknown> = { pdf_url: cacheBustedUrl };
     if (!keepStatus) {
       updatePayload.status = "completed";
