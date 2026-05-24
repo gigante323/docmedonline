@@ -7,14 +7,9 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
-import {
-  AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
-  AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
-  CheckCircle, XCircle, Eye, Download, Loader2, RefreshCw, Search, Trash2, MessageCircle, ImageIcon, Upload,
+  CheckCircle, XCircle, Eye, Download, Loader2, RefreshCw, Search, MessageCircle, ImageIcon, Upload,
 } from "lucide-react";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -43,8 +38,6 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
   const [logoOrder, setLogoOrder] = useState<Order | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
   const [approving, setApproving] = useState<string | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
-  const [deletingAll, setDeletingAll] = useState(false);
   const [activeTab, setActiveTab] = useState("all");
   const logoFileRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
@@ -99,46 +92,6 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
     await (supabase.from("orders").update({ status: "rejected" }) as any).eq("id", orderId);
     toast({ title: "Pedido rejeitado" });
     fetchOrders();
-  };
-
-  const archiveOrders = async (ordersToArchive: Order[]) => {
-    if (ordersToArchive.length === 0) return;
-    const records = ordersToArchive.map((o) => ({
-      original_order_id: o.id,
-      status: o.status,
-      valor: o.valor,
-      created_at: o.created_at,
-    }));
-    await supabase.from("archived_orders").insert(records as any);
-  };
-
-  const handleDelete = async () => {
-    if (!deleteTarget) return;
-    const orderToDelete = orders.find((o) => o.id === deleteTarget);
-    if (orderToDelete) await archiveOrders([orderToDelete]);
-    const { error } = await supabase.from("orders").delete().eq("id", deleteTarget);
-    if (error) {
-      toast({ title: "Erro ao apagar pedido", variant: "destructive" });
-    } else {
-      toast({ title: "Pedido apagado com sucesso" });
-      fetchOrders();
-    }
-    setDeleteTarget(null);
-  };
-
-  const handleDeleteAll = async () => {
-    setDeletingAll(true);
-    const toDelete = filtered;
-    await archiveOrders(toDelete);
-    const ids = toDelete.map((o) => o.id);
-    const { error } = await supabase.from("orders").delete().in("id", ids);
-    if (error) {
-      toast({ title: "Erro ao apagar pedidos", variant: "destructive" });
-    } else {
-      toast({ title: `${ids.length} pedido(s) apagado(s)` });
-      fetchOrders();
-    }
-    setDeletingAll(false);
   };
 
   const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
