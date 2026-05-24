@@ -268,9 +268,24 @@ Deno.serve(async (req) => {
       return jsonResponse({ error: "Order not found" }, 404);
     }
 
+    // Receipts bucket is private. If the caller passed a storage object key
+    // (not an http url), mint a short-lived signed URL so downstream fetch/AI
+    // calls can read it.
+    let receiptFetchUrl = receiptUrl as string;
+    if (!/^https?:\/\//i.test(receiptFetchUrl)) {
+      const { data: signed, error: signErr } = await supabase
+        .storage
+        .from("receipts")
+        .createSignedUrl(receiptFetchUrl, 60 * 10);
+      if (signErr || !signed?.signedUrl) {
+        return jsonResponse({ error: "Failed to access receipt" }, 500);
+      }
+      receiptFetchUrl = signed.signedUrl;
+    }
+
     const expectedValue = Number(order.valor).toFixed(2);
     const validValuesStr = VALID_VALUES.map((value) => `R$ ${value.toFixed(2).replace(".", ",")}`).join(", ");
-    const isPdf = /\.pdf(\?.*)?$/i.test(receiptUrl);
+    const isPdf = /\.pdf(\?.*)?$/i.test(receiptFetchUrl) || /\.pdf$/i.test(receiptUrl);
 
     if (isPdf) {
       try {
