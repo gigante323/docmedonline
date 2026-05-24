@@ -176,6 +176,42 @@ export type Database = {
         }
         Relationships: []
       }
+      order_audit_logs: {
+        Row: {
+          action: string
+          changed_by: string | null
+          client_ip: string | null
+          created_at: string
+          id: string
+          new_data: Json | null
+          old_data: Json | null
+          order_id: string | null
+          user_agent: string | null
+        }
+        Insert: {
+          action: string
+          changed_by?: string | null
+          client_ip?: string | null
+          created_at?: string
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          order_id?: string | null
+          user_agent?: string | null
+        }
+        Update: {
+          action?: string
+          changed_by?: string | null
+          client_ip?: string | null
+          created_at?: string
+          id?: string
+          new_data?: Json | null
+          old_data?: Json | null
+          order_id?: string | null
+          user_agent?: string | null
+        }
+        Relationships: []
+      }
       orders: {
         Row: {
           bairro: string
