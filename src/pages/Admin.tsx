@@ -199,7 +199,7 @@ const Admin = () => {
           </p>
           <div className="bg-muted rounded-lg p-3 text-sm">
             <span className="text-muted-foreground">Seu IP: </span>
-            <span className="font-mono font-semibold">{callerIp || "—"}</span>
+            <span className="font-mono font-semibold">{(await import("@/lib/maskIp")).maskIp(callerIp)}</span>
           </div>
           <p className="text-xs text-muted-foreground">
             Para liberar esse IP, acesse o painel por um IP já autorizado e
