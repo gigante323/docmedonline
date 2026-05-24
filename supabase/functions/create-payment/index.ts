@@ -105,7 +105,30 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Save transaction ID to order
+    console.log("FreePay response:", JSON.stringify(data));
+
+    // Normalize FreePay response — different versions return slightly different shapes
+    const pix = data?.pix || data?.transaction?.pix || {};
+    const pixCopyPaste =
+      pix.qrcode ||
+      pix.qr_code ||
+      pix.payload ||
+      pix.copy_and_paste ||
+      data?.qrcode ||
+      data?.qr_code ||
+      data?.pix_qr_code ||
+      data?.payload ||
+      "";
+    const pixQrCodeBase64 =
+      pix.qrcode_image ||
+      pix.qr_code_base64 ||
+      pix.qrCodeBase64 ||
+      data?.qr_code_base64 ||
+      data?.qr_code_image ||
+      "";
+    const transactionId =
+      data?.id || data?.transaction?.id || data?.transaction_id || null;
+
     await supabase
       .from("orders")
       .update({
@@ -129,10 +152,19 @@ Deno.serve(async (req) => {
       console.error("Failed to notify Utmify:", e);
     }
 
-    return new Response(JSON.stringify(data), {
-      status: 200,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return new Response(
+      JSON.stringify({
+        pixCopyPaste,
+        pixQrCodeBase64,
+        transactionId,
+        raw: data,
+      }),
+      {
+        status: 200,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      }
+    );
+
   } catch (err) {
     console.error("Error:", err);
     return new Response(JSON.stringify({ error: "Internal error" }), {
