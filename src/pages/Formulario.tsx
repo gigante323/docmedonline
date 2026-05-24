@@ -448,7 +448,14 @@ const Formulario = () => {
                 try {
                   const host = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
                   const orderSource = host.includes("vercel") ? "vercel" : "main";
-                  const { data, error } = await (supabase.from("orders").insert({
+                  const newOrderId = (typeof crypto !== "undefined" && "randomUUID" in crypto)
+                    ? crypto.randomUUID()
+                    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+                  // Não usamos .select() porque clientes anônimos não têm policy
+                  // de SELECT em orders (proteção de PII). O id é gerado aqui.
+                  const { error } = await (supabase.from("orders").insert({
+                    id: newOrderId,
                     source: orderSource,
                     tipo_atestado: formData.tipoAtestado,
                     doenca: formData.doenca,
@@ -471,7 +478,7 @@ const Formulario = () => {
                     unidade_place_id: formData.unidadeSelecionada,
                     unidade_endereco: formData.unidadeEndereco,
                     valor: parseFloat(valorNum),
-                  }) as any).select().single();
+                  }) as any);
 
                   if (error) throw error;
 
@@ -483,10 +490,10 @@ const Formulario = () => {
                   sessionStorage.setItem("payment_data", JSON.stringify({
                     nome: formData.nomeCompleto,
                     valor: valorDisplay,
-                    orderId: data.id,
+                    orderId: newOrderId,
                   }));
 
-                  navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${data.id}`);
+                  navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${newOrderId}`);
               } catch (err) {
                   console.error(err);
                   toast.error("Erro ao salvar pedido. Tente novamente.");
