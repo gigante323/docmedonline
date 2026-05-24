@@ -91,10 +91,14 @@ const AdminAuditTab = () => {
         "postgres_changes",
         { event: "INSERT", schema: "public", table: "order_audit_logs" },
         (payload) => {
-          setLogs((prev) => [payload.new as AuditLog, ...prev].slice(0, 500));
+          const log = payload.new as AuditLog;
+          // Ignora eventos de clientes (sem changed_by). Só ações de admin.
+          if (!log.changed_by) return;
+          setLogs((prev) => [log, ...prev].slice(0, 500));
         }
       )
       .subscribe();
+
 
     return () => {
       supabase.removeChannel(channel);
