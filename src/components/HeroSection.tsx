@@ -47,8 +47,8 @@ const HeroSection = () => {
           <h1 className="text-4xl sm:text-5xl md:text-6xl font-extrabold leading-[1.05] tracking-tight">
             Atestado<br />
             médico online,<br />
-            <span className="text-amber-300 font-extrabold">receba em</span><br />
-            <span className="text-amber-300 font-extrabold">até 5 minutos.</span>
+            <span className="gold-shimmer font-extrabold">receba em</span><br />
+            <span className="gold-shimmer font-extrabold">até 5 minutos.</span>
           </h1>
 
           <p className="text-white/80 text-base md:text-lg mt-6 leading-relaxed max-w-xl mx-auto lg:mx-0">
