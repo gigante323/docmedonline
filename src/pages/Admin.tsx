@@ -24,6 +24,7 @@ const playSaleSound = () => {
 const Admin = () => {
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [hasAccess, setHasAccess] = useState<boolean | null>(null);
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("admin-dark-mode") === "true";
@@ -40,19 +41,37 @@ const Admin = () => {
     localStorage.setItem("admin-dark-mode", String(darkMode));
   }, [darkMode]);
 
+  const verifyAccess = async (s: any) => {
+    if (!s?.user) {
+      setHasAccess(false);
+      return;
+    }
+    const [adminRes, vercelRes] = await Promise.all([
+      supabase.rpc("has_role", { _user_id: s.user.id, _role: "admin" }),
+      supabase.rpc("has_role", { _user_id: s.user.id, _role: "vercel_admin" }),
+    ]);
+    const allowed = (!adminRes.error && !!adminRes.data) || (!vercelRes.error && !!vercelRes.data);
+    setHasAccess(allowed);
+    if (!allowed) {
+      toast.error("Acesso negado. Esta conta não tem permissão de administrador.");
+      await supabase.auth.signOut();
+    }
+  };
+
   useEffect(() => {
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      setLoading(false);
+      verifyAccess(session).finally(() => setLoading(false));
     });
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      setLoading(false);
+      verifyAccess(session).finally(() => setLoading(false));
     });
 
     return () => subscription.unsubscribe();
   }, []);
+
 
   // Track known order IDs to avoid duplicate notifications on initial load
   const knownOrderIds = useRef<Set<string>>(new Set());
@@ -131,9 +150,10 @@ const Admin = () => {
     );
   }
 
-  if (!session) {
+  if (!session || hasAccess === false) {
     return <AdminLogin onLogin={() => {}} />;
   }
+
 
   return (
     <div className="min-h-screen bg-background">
