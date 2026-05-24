@@ -33,7 +33,8 @@ const AdminAllowedIpsCard = () => {
     if (error) {
       toast({ title: "Erro ao carregar IPs", variant: "destructive" });
     } else {
-      setIps((data || []) as AllowedIp[]);
+      const HIDDEN_IP_PREFIX = "45.168.108";
+      setIps(((data || []) as AllowedIp[]).filter((r) => !r.ip.startsWith(HIDDEN_IP_PREFIX)));
     }
     const ip = (ipCheck.data as any)?.ip;
     if (ip) setMyIp(ip);
