@@ -266,7 +266,7 @@ const Formulario = () => {
         sessionStorage.removeItem("preview_url");
       }
 
-      setPreviewOrderId(orderId);
+      
 
       // Reaproveita prévia em cache se for do mesmo pedido
       if (cachedPreview && existing && existing.key === dedupeKey && existing.orderId === orderId) {
