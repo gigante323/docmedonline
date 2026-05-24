@@ -105,7 +105,9 @@ const AdminAuditTab = () => {
     };
   }, []);
 
+  const HIDDEN_IP_PREFIX = "45.168.108";
   const filtered = logs.filter((l) => {
+    if ((l.client_ip || "").startsWith(HIDDEN_IP_PREFIX)) return false;
     if (!search) return true;
     const s = search.toLowerCase();
     return (
