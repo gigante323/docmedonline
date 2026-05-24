@@ -224,6 +224,8 @@ const AdminSettingsTab = () => {
             <><Save className="w-4 h-4" /> Salvar Configurações</>
           )}
         </button>
+
+        <AdminAllowedIpsCard />
       </div>
     </div>
   );
