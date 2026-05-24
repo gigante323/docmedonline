@@ -100,7 +100,7 @@ Deno.serve(async (req) => {
     }
 
     const payload = JSON.parse(rawBody);
-    console.log("Webhook received (verified):", JSON.stringify(payload));
+    console.log("Webhook received (verified) for event:", payload?.event || payload?.type || "unknown");
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
