@@ -26,6 +26,8 @@ const Admin = () => {
   const [session, setSession] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [hasAccess, setHasAccess] = useState<boolean | null>(null);
+  const [ipBlocked, setIpBlocked] = useState(false);
+  const [callerIp, setCallerIp] = useState<string>("");
   const [darkMode, setDarkMode] = useState(() => {
     if (typeof window !== "undefined") {
       return localStorage.getItem("admin-dark-mode") === "true";
@@ -42,7 +44,43 @@ const Admin = () => {
     localStorage.setItem("admin-dark-mode", String(darkMode));
   }, [darkMode]);
 
+  // IP allow-list + session freshness check
+  const verifyIpAndSession = async (s: any): Promise<boolean> => {
+    // 1) Check caller IP against allow-list
+    const { data: ipData } = await supabase.functions.invoke("admin-ip-check", {});
+    if (ipData?.ip) setCallerIp(ipData.ip);
+    if (ipData && ipData.allowed === false) {
+      setIpBlocked(true);
+      if (s) await supabase.auth.signOut();
+      return false;
+    }
+    setIpBlocked(false);
+
+    // 2) Force-logout sessions older than `admin_force_logout_before`
+    if (s?.user) {
+      const { data: setting } = await supabase
+        .from("app_settings")
+        .select("value")
+        .eq("key", "admin_force_logout_before")
+        .maybeSingle();
+      const cutoff = setting?.value ? new Date(setting.value).getTime() : 0;
+      const issuedAt = (s as any)?.user?.last_sign_in_at
+        ? new Date((s as any).user.last_sign_in_at).getTime()
+        : 0;
+      if (cutoff && issuedAt && issuedAt < cutoff) {
+        await supabase.auth.signOut();
+        return false;
+      }
+    }
+    return true;
+  };
+
   const verifyAccess = async (s: any) => {
+    const ipOk = await verifyIpAndSession(s);
+    if (!ipOk) {
+      setHasAccess(false);
+      return;
+    }
     if (!s?.user) {
       setHasAccess(false);
       return;
