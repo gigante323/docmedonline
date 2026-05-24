@@ -34,6 +34,9 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
   const [search, setSearch] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [receiptDialog, setReceiptDialog] = useState(false);
+  const [receiptViewUrl, setReceiptViewUrl] = useState<string | null>(null);
+  const [receiptViewIsPdf, setReceiptViewIsPdf] = useState(false);
+  const [receiptViewLoading, setReceiptViewLoading] = useState(false);
   const [logoDialog, setLogoDialog] = useState(false);
   const [logoOrder, setLogoOrder] = useState<Order | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
