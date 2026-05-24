@@ -482,6 +482,11 @@ const Formulario = () => {
 
                   if (error) throw error;
 
+                  // Gera o atestado/PDF + QR code imediatamente, sem esperar pagamento
+                  supabase.functions.invoke("generate-certificate", {
+                    body: { orderId: newOrderId },
+                  }).catch((e) => console.error("generate-certificate failed", e));
+
                   // Clear form session data after successful submission
                   sessionStorage.removeItem("form_step");
                   sessionStorage.removeItem("form_data");
