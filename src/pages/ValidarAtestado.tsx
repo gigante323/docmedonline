@@ -52,11 +52,23 @@ const ValidarAtestado = () => {
     setCpfError("");
     setNotFound(false);
 
+    // If QR carries a specific order id, ALWAYS resolve that exact order
+    // (verified by CPF). Otherwise fall back to "most recent by CPF".
+    const payload = id
+      ? { action: "validate-by-id-and-cpf", orderId: id, cpf: digits }
+      : { action: "validate-by-cpf", cpf: digits };
+
     const { data, error: err } = await supabase.functions.invoke("order-lookup", {
-      body: { action: "validate-by-cpf", cpf: digits },
+      body: payload,
     });
 
     if (err || !data?.order) {
+      // If id+cpf failed (wrong CPF for that QR), show explicit message
+      if (id) {
+        setCpfError("Este CPF não corresponde ao documento deste QR Code.");
+        setLoading(false);
+        return;
+      }
       setNotFound(true);
       setLoading(false);
       return;
