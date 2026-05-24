@@ -24,6 +24,14 @@ const maskCpf = (cpf: string | null) => {
   return `${d.slice(0, 3)}.***.**${d.slice(7, 9)}-${d.slice(9)}`;
 };
 
+const maskEmail = (email: string | null) => {
+  if (!email) return null;
+  const [local, domain] = email.split("@");
+  if (!local || !domain) return null;
+  const head = local.slice(0, 1);
+  return `${head}•••@${domain}`;
+};
+
 const VALIDATION_FIELDS =
   "id, nome_completo, cpf, data_nascimento, data_inicio, dias_afastamento, doenca, tipo_atestado, unidade_nome, unidade_endereco, cidade, estado, created_at, status, source";
 
@@ -66,7 +74,7 @@ Deno.serve(async (req) => {
       return json(200, {
         status: data.status,
         pdf_url: data.pdf_url,
-        email: data.email,
+        email: maskEmail(data.email),
         source: data.source,
       });
     }

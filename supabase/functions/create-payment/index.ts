@@ -95,9 +95,9 @@ Deno.serve(async (req) => {
     const data = await response.json();
 
     if (!response.ok) {
-      console.error("FreePay error:", JSON.stringify(data));
+      console.error("FreePay error status:", response.status);
       return new Response(
-        JSON.stringify({ error: "Payment gateway error", details: data }),
+        JSON.stringify({ error: "Payment gateway error" }),
         {
           status: response.status,
           headers: { ...corsHeaders, "Content-Type": "application/json" },
@@ -105,7 +105,7 @@ Deno.serve(async (req) => {
       );
     }
 
-    console.log("FreePay response:", JSON.stringify(data));
+    console.log("FreePay response ok, status:", response.status);
 
     // FreePay wraps the payload under `data` and may also return flat shapes
     const root = data?.data ?? data;
