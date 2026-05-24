@@ -175,7 +175,7 @@ const AdminAuditTab = () => {
                     <div className="text-xs text-muted-foreground grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1">
                       <div>
                         <span className="font-semibold">IP:</span>{" "}
-                        <span className="font-mono">{log.client_ip || "—"}</span>
+                        <span className="font-mono">{maskIp(log.client_ip)}</span>
                       </div>
                       <div className="truncate">
                         <span className="font-semibold">Usuário:</span>{" "}
