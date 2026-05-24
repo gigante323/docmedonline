@@ -104,6 +104,31 @@ Deno.serve(async (req) => {
       return json(200, { order: sanitizeValidation(data[0]) });
     }
 
+    if (action === "validate-by-id-and-cpf") {
+      const orderId = body?.orderId;
+      const cpf = (body?.cpf || "").toString();
+      const digits = cpf.replace(/\D/g, "");
+      if (!orderId || !UUID_RE.test(orderId)) {
+        return json(400, { error: "Invalid orderId" });
+      }
+      if (digits.length !== 11) {
+        return json(400, { error: "Invalid CPF" });
+      }
+      const formatted = `${digits.slice(0, 3)}.${digits.slice(3, 6)}.${digits.slice(6, 9)}-${digits.slice(9)}`;
+      const { data, error } = await supabase
+        .from("orders")
+        .select(VALIDATION_FIELDS)
+        .eq("id", orderId)
+        .maybeSingle();
+      if (error) return json(500, { error: error.message });
+      if (!data) return json(404, { error: "Not found" });
+      const storedDigits = (data.cpf || "").replace(/\D/g, "");
+      if (storedDigits !== digits && data.cpf !== formatted) {
+        return json(403, { error: "CPF does not match this document" });
+      }
+      return json(200, { order: sanitizeValidation(data) });
+    }
+
     if (action === "submit-receipt") {
       const orderId = body?.orderId;
       const receiptUrl = body?.receiptUrl;
