@@ -1,48 +1,51 @@
 ## Objetivo
 
-Hoje o atestado (PDF + QR code de validação) só é gerado **depois** que o pagamento é confirmado (via `analyze-receipt` quando a IA valida o comprovante, ou via `payment-webhook`). Você quer que o PDF e o QR code sejam gerados **assim que o cliente finaliza o formulário**, mesmo com o pedido ainda `pending`.
+Quando o cliente selecionar o hospital/clínica na etapa 7 e clicar em "Próximo", o sistema deve:
+1. Criar o pedido no banco (status `pending`).
+2. Gerar imediatamente um PDF do atestado **com marca d'água "PRÉVIA — AGUARDANDO PAGAMENTO"**.
+3. Exibir essa prévia na etapa 8 (no lugar do modelo estático atual) para o cliente conferir os próprios dados antes de pagar.
+4. Após o pagamento confirmado, gerar/sobrescrever o PDF oficial **sem** marca d'água (fluxo atual já faz isso via `analyze-receipt` / `payment-webhook`).
 
-## ⚠️ Aviso importante antes de prosseguir
+## ⚠️ Confirmação necessária antes de implementar
 
-Esta mudança remove a barreira "pagamento → atestado". Na prática:
+O documento `AGENTS.md` proíbe alterações em `supabase/functions/` sem instrução explícita do proprietário. Esta mudança **exige** editar `supabase/functions/generate-certificate/index.ts` para aceitar o modo `preview` e desenhar a marca d'água. Confirme que está autorizando essa edição.
 
-- Qualquer pessoa que preencher o formulário recebe o PDF válido sem pagar.
-- O endpoint público `/validar/<id>` vai retornar o atestado como válido mesmo sem pagamento confirmado.
-- A função `analyze-receipt` (validação de comprovante por IA) deixa de ser a porta de entrada para liberar o documento.
+## Plano
 
-Se a intenção é só **mostrar uma prévia/QR code antes do pagamento** mas manter o atestado oficial bloqueado até pagar, o plano seria diferente. Confirme antes de eu implementar.
+### 1. `supabase/functions/generate-certificate/index.ts`
+- Aceitar novo parâmetro opcional `preview: boolean` no body.
+- Quando `preview === true`:
+  - Desenhar marca d'água diagonal em cada página: texto "PRÉVIA - AGUARDANDO PAGAMENTO", cinza claro com transparência (~25% opacity), rotacionada ~45°, centralizada e repetida.
+  - Salvar o arquivo em `preview_${orderId}.pdf` no bucket `certificates`.
+  - **Não** atualizar `orders.pdf_url` (mantém vazio até pagamento).
+  - **Não** disparar e-mail de "atestado pronto" nem `notify-utmify`.
+  - Retornar `{ previewUrl }`.
+- Quando `preview` não enviado/`false`: comportamento atual (PDF oficial, atualiza `pdf_url`, dispara e-mails). Se já existir um `preview_*.pdf`, opcionalmente removê-lo.
 
-## Plano (assumindo geração total no momento da criação)
+### 2. `src/pages/Formulario.tsx`
+- **Mover a criação do pedido** da etapa 10 para o clique de "Próximo" da etapa 7 (após `UnidadeMedicaStep`).
+  - Reaproveitar a lógica de dedupe já existente (`last_order` em `sessionStorage` por `cpf|dataInicio`).
+  - Após `insert` em `orders`, chamar `supabase.functions.invoke("generate-certificate", { body: { orderId, preview: true } })` e guardar `previewUrl` em state + `sessionStorage`.
+  - Exibir um loader enquanto a prévia é gerada para não travar a UX (transição 7 → 8 prossegue, mas etapa 8 mostra spinner até `previewUrl` chegar).
+- **Etapa 8 (`Modelo do Atestado`)**: substituir a imagem `modeloAtestadoImg` por um `<iframe>` (ou `<embed>`) carregando `previewUrl`, com altura responsiva e fallback (link "Abrir em nova aba"). Manter o texto explicativo curto acima.
+- **Etapa 10 (`Finalizar Pagamento`)**: remover a criação do pedido daqui (já foi criado na etapa 7). O botão passa apenas a redirecionar para `/pagamento` com o `orderId` salvo. Mantém limpeza de `form_step`/`form_data`.
+- Se o cliente voltar e mudar a data de início → dedupe key muda → cria novo pedido e nova prévia (comportamento já existente).
 
-### 1. Disparar `generate-certificate` logo após o insert do pedido
-Em `src/pages/Formulario.tsx` (linha ~457), após o `supabase.from("orders").insert(...)` retornar sucesso:
+### 3. `src/pages/Pagamento.tsx` e fluxos pós-pagamento
+- Sem mudanças. O fluxo atual (analyze-receipt e payment-webhook) continua chamando `generate-certificate` sem `preview`, o que gera o PDF oficial limpo e popula `orders.pdf_url`.
 
-- Chamar `supabase.functions.invoke("generate-certificate", { body: { orderId } })`.
-- Aguardar a resposta (ou disparar em background com `void`), e em seguida redirecionar para a tela de pagamento já com o `pdf_url` populado.
-- Tratar falha de geração com toast, sem bloquear o fluxo de pagamento.
-
-### 2. Ajustar a tela de pagamento / pós-pedido
-- A tela atual de "envie o comprovante para liberar" continua existindo (para você acompanhar quem pagou), mas o link/QR do atestado já fica disponível assim que o PDF é gerado.
-- Mostrar o link/botão de download do atestado e o QR code de `/validar/<id>` na própria tela de confirmação.
-
-### 3. Validação pública (`/validar/<id>`)
-- Não precisa mudar nada na função `order-lookup`: como o `pdf_url` já estará preenchido, a página de validação vai exibir o atestado normalmente para qualquer status (`pending` incluso).
-- Opcional: remover qualquer mensagem do tipo "aguardando pagamento" da página pública.
-
-### 4. Fluxos existentes que continuam funcionando
-- `analyze-receipt` e `payment-webhook` continuam atualizando `status = paid` quando o pagamento é confirmado — apenas não são mais responsáveis por gerar o PDF (já estará gerado). A chamada redundante a `generate-certificate` nessas funções pode ser mantida como no-op (a função sobrescreveria o mesmo PDF) ou removida.
-
-### 5. Painel admin
-- Nenhuma mudança obrigatória: pedidos `pending` passam a aparecer já com `pdf_url`. Os botões manuais de gerar/regerar continuam.
+### 4. Validação pública `/validar/<id>`
+- Sem mudanças. Como `pdf_url` só é preenchido após o pagamento, a validação pública continua exibindo apenas o atestado oficial (a prévia fica num arquivo separado, fora do `pdf_url`).
 
 ## Detalhes técnicos
 - Arquivos alterados:
-  - `src/pages/Formulario.tsx` — invocar `generate-certificate` após criar o pedido.
-  - (opcional) `supabase/functions/analyze-receipt/index.ts` e `supabase/functions/payment-webhook/index.ts` — remover a chamada redundante a `generate-certificate`.
-  - (opcional) tela de confirmação/pagamento — exibir link do PDF + QR já no carregamento.
-- Sem migrations: nenhum schema novo é necessário.
-- Sem mudanças em RLS: a policy pública de `/validar` (via `order-lookup`) já funciona para qualquer status.
+  - `supabase/functions/generate-certificate/index.ts` (novo modo `preview`)
+  - `src/pages/Formulario.tsx` (mover insert + invoke preview, trocar etapa 8 por iframe)
+- Sem migrations.
+- Sem mudanças em RLS, triggers ou policies.
+- Bucket `certificates` já é público — a URL da prévia funciona sem signed URL.
 
-## Confirme antes de eu implementar
-1. Mantém **geração imediata para todos** (risco: atestado grátis sem pagar)? Ou prefere uma versão que gera só uma prévia "AGUARDANDO PAGAMENTO" e libera o oficial após o Pix?
-2. Posso remover a chamada duplicada em `analyze-receipt` e `payment-webhook`, ou prefere deixar como fallback?
+## Confirme antes de implementar
+1. Autoriza a edição da edge function `generate-certificate` (apesar da restrição em `AGENTS.md`)?
+2. Texto da marca d'água: **"PRÉVIA - AGUARDANDO PAGAMENTO"** está bom, ou prefere outro (ex.: "AMOSTRA", "NÃO VÁLIDO SEM PAGAMENTO")?
+3. Tudo bem se a prévia ficar acessível por URL pública direta (qualquer um com o link vê), já que o bucket `certificates` é público?
