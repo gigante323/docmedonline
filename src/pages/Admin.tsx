@@ -189,6 +189,27 @@ const Admin = () => {
     );
   }
 
+  if (ipBlocked) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-background p-6">
+        <div className="max-w-md w-full bg-card border border-destructive/40 rounded-xl p-8 text-center space-y-4">
+          <h1 className="text-2xl font-bold text-destructive">Acesso bloqueado</h1>
+          <p className="text-muted-foreground">
+            Este endereço de IP não tem permissão para acessar o painel administrativo.
+          </p>
+          <div className="bg-muted rounded-lg p-3 text-sm">
+            <span className="text-muted-foreground">Seu IP: </span>
+            <span className="font-mono font-semibold">{callerIp || "—"}</span>
+          </div>
+          <p className="text-xs text-muted-foreground">
+            Para liberar esse IP, acesse o painel por um IP já autorizado e
+            adicione-o na aba "Configurações → IPs Permitidos".
+          </p>
+        </div>
+      </div>
+    );
+  }
+
   if (!session || hasAccess === false) {
     return <AdminLogin onLogin={() => {}} />;
   }
