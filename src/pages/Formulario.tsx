@@ -352,13 +352,25 @@ const Formulario = () => {
               </p>
             </div>
             <div className="flex justify-center mb-6">
-              <img
-                src={modeloAtestadoImg}
-                alt="Modelo UNIMED - Atestado Digital"
-                className="w-full max-w-md rounded-xl shadow-lg border border-border"
-                width={576}
-                height={800}
-              />
+              <div className="relative w-full max-w-md">
+                {!modeloLoaded && (
+                  <div
+                    className="absolute inset-0 flex flex-col items-center justify-center bg-muted/40 rounded-xl border border-border animate-pulse"
+                    style={{ aspectRatio: "576 / 800" }}
+                  >
+                    <Loader2 className="w-8 h-8 text-primary animate-spin mb-3" />
+                    <span className="text-sm font-medium text-muted-foreground">Carregando modelo de atestado...</span>
+                  </div>
+                )}
+                <img
+                  src={modeloAtestadoImg}
+                  alt="Modelo UNIMED - Atestado Digital"
+                  className={`w-full rounded-xl shadow-lg border border-border transition-opacity duration-300 ${modeloLoaded ? "opacity-100" : "opacity-0"}`}
+                  width={576}
+                  height={800}
+                  onLoad={() => setModeloLoaded(true)}
+                />
+              </div>
             </div>
             <div className="flex items-center gap-2 mb-2">
               <span className="text-accent text-lg">📄</span>
