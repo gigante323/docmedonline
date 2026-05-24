@@ -296,7 +296,29 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
                       <TableCell>
                         {order.receipt_url ? (
                           <button
-                            onClick={() => { setSelectedOrder(order); setReceiptDialog(true); }}
+                            onClick={async () => {
+                              setSelectedOrder(order);
+                              setReceiptDialog(true);
+                              setReceiptViewLoading(true);
+                              setReceiptViewUrl(null);
+                              const raw = order.receipt_url as string;
+                              const isPdf = /\.pdf(\?.*)?$/i.test(raw);
+                              setReceiptViewIsPdf(isPdf);
+                              if (/^https?:\/\//i.test(raw)) {
+                                setReceiptViewUrl(raw);
+                              } else {
+                                const { data, error } = await supabase
+                                  .storage
+                                  .from("receipts")
+                                  .createSignedUrl(raw, 60 * 10);
+                                if (!error && data?.signedUrl) {
+                                  setReceiptViewUrl(data.signedUrl);
+                                } else {
+                                  toast.error("Erro ao gerar acesso ao comprovante");
+                                }
+                              }
+                              setReceiptViewLoading(false);
+                            }}
                             className="text-primary hover:underline text-xs flex items-center gap-1"
                           >
                             <Eye className="w-3 h-3" /> Ver
