@@ -80,12 +80,26 @@ const Pagamento = () => {
   }, [secondsLeft]);
 
   // Generate dynamic PIX via FreePay gateway (create-payment edge function)
+  // Cacheado por orderId em sessionStorage para não disparar uma nova
+  // cobrança no gateway a cada remount/refresh.
   useEffect(() => {
     if (!orderId) {
       setPixLoading(false);
       setPixError("Pedido não encontrado. Refaça o pedido.");
       return;
     }
+
+    // Tenta reaproveitar o PIX já gerado para este pedido
+    try {
+      const cachedRaw = sessionStorage.getItem("pix_cache");
+      const cached = cachedRaw ? JSON.parse(cachedRaw) : null;
+      if (cached && cached.orderId === orderId && (cached.pixCopyPaste || cached.pixQrCodeBase64)) {
+        setPixCopyPaste(cached.pixCopyPaste || "");
+        setPixQrCodeBase64(cached.pixQrCodeBase64 || "");
+        setPixLoading(false);
+        return;
+      }
+    } catch { /* ignore */ }
 
     let cancelled = false;
     const createPixCharge = async () => {
@@ -115,6 +129,13 @@ const Pagamento = () => {
 
         setPixCopyPaste(code);
         setPixQrCodeBase64(qrB64);
+        try {
+          sessionStorage.setItem("pix_cache", JSON.stringify({
+            orderId,
+            pixCopyPaste: code,
+            pixQrCodeBase64: qrB64,
+          }));
+        } catch { /* ignore */ }
       } catch (err) {
         console.error("PIX generation error:", err);
         if (!cancelled) setPixError("Erro ao gerar o código PIX. Tente novamente.");
