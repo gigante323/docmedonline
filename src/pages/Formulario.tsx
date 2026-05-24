@@ -212,10 +212,101 @@ const Formulario = () => {
     }
   }, [step, formData]);
 
-  const next = () => {
-    if (validateStep()) {
-      setStep((s) => Math.min(s + 1, totalSteps));
+  // Cria o pedido (status pending) e dispara a geração da PRÉVIA do atestado
+  // com marca d'água. Reaproveita pedido existente se CPF + data início iguais.
+  const ensureOrderAndPreview = useCallback(async (): Promise<boolean> => {
+    const dias = formData.diasAfastamento || "1";
+    const precoMap: Record<string, string> = { "1": "39.90", "2": "49.90", "3": "59.90", "4": "69.90", "5": "79.90", "6": "89.90", "7": "99.90" };
+    const valorNum = precoMap[dias] || "29.90";
+
+    const cpfDigits = (formData.cpf || "").replace(/\D/g, "");
+    const dedupeKey = `${cpfDigits}|${formData.dataInicio}`;
+
+    let existing: { orderId: string; key: string } | null = null;
+    try {
+      const raw = sessionStorage.getItem("last_order");
+      existing = raw ? JSON.parse(raw) : null;
+    } catch { existing = null; }
+
+    let orderId = existing && existing.key === dedupeKey ? existing.orderId : "";
+    const cachedPreview = sessionStorage.getItem("preview_url");
+
+    setPreviewLoading(true);
+    try {
+      if (!orderId) {
+        const host = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
+        const orderSource = host.includes("vercel") ? "vercel" : "main";
+        orderId = (typeof crypto !== "undefined" && "randomUUID" in crypto)
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+
+        const { error } = await (supabase.from("orders").insert({
+          id: orderId,
+          source: orderSource,
+          tipo_atestado: formData.tipoAtestado,
+          doenca: formData.doenca,
+          data_inicio: formData.dataInicio,
+          horario_chegada: formData.horarioChegada,
+          dias_afastamento: Number(dias),
+          nome_completo: formData.nomeCompleto,
+          data_nascimento: formData.dataNascimento,
+          cpf: formData.cpf,
+          email: formData.email,
+          telefone: formData.telefone,
+          cep: formData.cep,
+          estado: formData.estado,
+          cidade: formData.cidade,
+          rua: formData.rua,
+          numero: formData.numero,
+          bairro: formData.bairro,
+          complemento: formData.complemento || null,
+          unidade_nome: formData.unidadeNome,
+          unidade_place_id: formData.unidadeSelecionada,
+          unidade_endereco: formData.unidadeEndereco,
+          valor: parseFloat(valorNum),
+        // deno-lint-ignore no-explicit-any
+        }) as any);
+        if (error) throw error;
+
+        sessionStorage.setItem("last_order", JSON.stringify({ key: dedupeKey, orderId }));
+        sessionStorage.removeItem("pix_cache");
+        sessionStorage.removeItem("preview_url");
+      }
+
+      setPreviewOrderId(orderId);
+
+      // Reaproveita prévia em cache se for do mesmo pedido
+      if (cachedPreview && existing && existing.key === dedupeKey && existing.orderId === orderId) {
+        setPreviewUrl(cachedPreview);
+      } else {
+        setPreviewUrl(null);
+        const { data, error: fnErr } = await supabase.functions.invoke("generate-certificate", {
+          body: { orderId, preview: true },
+        });
+        if (fnErr) throw fnErr;
+        const url = (data as { previewUrl?: string } | null)?.previewUrl || null;
+        if (url) {
+          setPreviewUrl(url);
+          sessionStorage.setItem("preview_url", url);
+        }
+      }
+      return true;
+    } catch (err) {
+      console.error("ensureOrderAndPreview failed", err);
+      toast.error("Não foi possível gerar a prévia do atestado. Tente novamente.");
+      return false;
+    } finally {
+      setPreviewLoading(false);
     }
+  }, [formData]);
+
+  const next = async () => {
+    if (!validateStep()) return;
+    if (step === 7) {
+      const ok = await ensureOrderAndPreview();
+      if (!ok) return;
+    }
+    setStep((s) => Math.min(s + 1, totalSteps));
   };
   const back = () => setStep((s) => Math.max(s - 1, 1));
 
