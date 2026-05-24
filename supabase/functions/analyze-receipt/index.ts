@@ -289,7 +289,7 @@ Deno.serve(async (req) => {
 
     if (isPdf) {
       try {
-        const extractedText = await extractPdfText(receiptUrl);
+        const extractedText = await extractPdfText(receiptFetchUrl);
         console.log("PDF extracted text:", extractedText.slice(0, 3000));
 
         if (extractedText) {
