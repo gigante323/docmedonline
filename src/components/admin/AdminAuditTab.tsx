@@ -6,6 +6,7 @@ import { Badge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
 import { Loader2, RefreshCw, Shield, Search } from "lucide-react";
 import { toast } from "sonner";
+import { maskIp } from "@/lib/maskIp";
 
 interface AuditLog {
   id: string;
@@ -123,7 +124,7 @@ const AdminAuditTab = () => {
       <Card className="p-4 bg-muted/30">
         <div className="text-sm">
           <span className="text-muted-foreground">Seu IP atual: </span>
-          <span className="font-mono font-semibold">{myIp || "—"}</span>
+          <span className="font-mono font-semibold">{maskIp(myIp)}</span>
           <span className="text-muted-foreground ml-3">
             • Linhas destacadas em vermelho indicam IP diferente do seu.
           </span>
@@ -174,7 +175,7 @@ const AdminAuditTab = () => {
                     <div className="text-xs text-muted-foreground grid grid-cols-1 md:grid-cols-2 gap-x-4 gap-y-1">
                       <div>
                         <span className="font-semibold">IP:</span>{" "}
-                        <span className="font-mono">{log.client_ip || "—"}</span>
+                        <span className="font-mono">{maskIp(log.client_ip)}</span>
                       </div>
                       <div className="truncate">
                         <span className="font-semibold">Usuário:</span>{" "}

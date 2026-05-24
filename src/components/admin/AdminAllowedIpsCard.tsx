@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, Plus, Trash2, Loader2, LogOut } from "lucide-react";
+import { maskIp } from "@/lib/maskIp";
 
 interface AllowedIp {
   id: string;
@@ -115,7 +116,7 @@ const AdminAllowedIpsCard = () => {
 
       <div className="bg-muted/50 rounded-lg p-3 text-sm">
         <span className="text-muted-foreground">Seu IP atual: </span>
-        <span className="font-mono font-semibold">{myIp || "—"}</span>
+        <span className="font-mono font-semibold">{maskIp(myIp)}</span>
         {myIp && !ips.some((i) => i.ip === myIp) && (
           <button
             onClick={async () => {
@@ -172,7 +173,7 @@ const AdminAllowedIpsCard = () => {
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="font-mono text-sm font-semibold truncate">{entry.ip}</div>
+                  <div className="font-mono text-sm font-semibold truncate">{maskIp(entry.ip)}</div>
                   <div className="text-xs text-muted-foreground truncate">
                     {entry.label || "—"} {isMine && "• este é o seu IP"}
                   </div>

@@ -11,6 +11,7 @@ import AdminSettingsTab from "@/components/admin/AdminSettingsTab";
 import AdminDashboardTab from "@/components/admin/AdminDashboardTab";
 import AdminAuditTab from "@/components/admin/AdminAuditTab";
 import AdminLogin from "@/components/admin/AdminLogin";
+import { maskIp } from "@/lib/maskIp";
 
 const SALE_SOUND_URL = "https://cdn.pixabay.com/audio/2022/03/10/audio_c9b59f5868.mp3";
 
@@ -199,7 +200,7 @@ const Admin = () => {
           </p>
           <div className="bg-muted rounded-lg p-3 text-sm">
             <span className="text-muted-foreground">Seu IP: </span>
-            <span className="font-mono font-semibold">{callerIp || "—"}</span>
+            <span className="font-mono font-semibold">{maskIp(callerIp)}</span>
           </div>
           <p className="text-xs text-muted-foreground">
             Para liberar esse IP, acesse o painel por um IP já autorizado e
