@@ -379,7 +379,7 @@ Deno.serve(async (req) => {
         lovableApiKey,
         expectedValue,
         validValuesStr,
-        receiptUrl,
+        receiptUrl: receiptFetchUrl,
       });
     } catch (aiError) {
       console.error("Image AI analysis error:", aiError);
