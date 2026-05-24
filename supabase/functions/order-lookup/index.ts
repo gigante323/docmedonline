@@ -74,7 +74,7 @@ Deno.serve(async (req) => {
       return json(200, {
         status: data.status,
         pdf_url: data.pdf_url,
-        email: data.email,
+        email: maskEmail(data.email),
         source: data.source,
       });
     }
