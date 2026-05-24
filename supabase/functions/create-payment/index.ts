@@ -107,27 +107,28 @@ Deno.serve(async (req) => {
 
     console.log("FreePay response:", JSON.stringify(data));
 
-    // Normalize FreePay response — different versions return slightly different shapes
-    const pix = data?.pix || data?.transaction?.pix || {};
+    // FreePay wraps the payload under `data` and may also return flat shapes
+    const root = data?.data ?? data;
+    const pix = root?.pix ?? root?.transaction?.pix ?? {};
     const pixCopyPaste =
-      pix.qrcode ||
       pix.qr_code ||
+      pix.qrcode ||
       pix.payload ||
       pix.copy_and_paste ||
-      data?.qrcode ||
-      data?.qr_code ||
-      data?.pix_qr_code ||
-      data?.payload ||
+      root?.qr_code ||
+      root?.qrcode ||
+      root?.payload ||
       "";
     const pixQrCodeBase64 =
-      pix.qrcode_image ||
       pix.qr_code_base64 ||
+      pix.qrcode_image ||
       pix.qrCodeBase64 ||
-      data?.qr_code_base64 ||
-      data?.qr_code_image ||
+      root?.qr_code_base64 ||
+      root?.qr_code_image ||
       "";
     const transactionId =
-      data?.id || data?.transaction?.id || data?.transaction_id || null;
+      root?.id || root?.transaction?.id || root?.transaction_id || null;
+
 
     await supabase
       .from("orders")
