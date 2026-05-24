@@ -17,23 +17,21 @@ const ValidarVercel = () => {
         setLoading(false);
         return;
       }
-      const { data, error } = await supabase
-        .from("orders")
-        .select("id, nome_completo, cpf, data_nascimento, data_inicio, dias_afastamento, doenca, tipo_atestado, unidade_nome, unidade_endereco, cidade, estado, created_at, status, source")
-        .eq("id", id)
-        .maybeSingle();
+      const { data, error } = await supabase.functions.invoke("order-lookup", {
+        body: { action: "validate-by-id", orderId: id },
+      });
 
-      if (error || !data) {
+      if (error || !data?.order) {
         setNotFound(true);
         setLoading(false);
         return;
       }
-      setOrder(data);
+      setOrder(data.order);
 
       const { data: drData } = await supabase
         .from("doctors")
         .select("nome, crm")
-        .eq("estado", data.estado)
+        .eq("estado", data.order.estado)
         .limit(1)
         .maybeSingle();
       if (drData) setDoctor(drData);
@@ -42,6 +40,7 @@ const ValidarVercel = () => {
     };
     load();
   }, [id]);
+
 
   const formatDate = (d: string) => {
     try {
