@@ -158,3 +158,27 @@
     @apply form-nav-button bg-muted text-muted-foreground hover:bg-muted/80;
   }
 }
+
+/* Gold shimmer effect for hero "receba em até 5 minutos" */
+.gold-shimmer {
+  background: linear-gradient(
+    90deg,
+    #d4a017 0%,
+    #f5d76e 25%,
+    #fff3a8 50%,
+    #f5d76e 75%,
+    #d4a017 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: gold-shine 3s linear infinite;
+  text-shadow: 0 0 1px rgba(212, 160, 23, 0.15);
+}
+
+@keyframes gold-shine {
+  0% { background-position: 200% center; }
+  100% { background-position: -200% center; }
+}
