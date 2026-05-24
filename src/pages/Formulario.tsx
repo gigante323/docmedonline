@@ -157,7 +157,10 @@ const Formulario = () => {
       try {
         const res = await fetch(previewUrl);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const blob = await res.blob();
+        const raw = await res.blob();
+        // Força o MIME type para application/pdf — sem isso o Chrome
+        // pode baixar o arquivo em vez de renderizar inline no iframe.
+        const blob = new Blob([raw], { type: "application/pdf" });
         if (cancelled) return;
         createdUrl = URL.createObjectURL(blob);
         setPreviewBlobUrl(createdUrl);
