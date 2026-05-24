@@ -83,6 +83,35 @@ Deno.serve(async (req) => {
     return json(200, { allowed: true, ip, bootstrap: true, pending: true });
   }
 
-  const allowed = list.includes(ip);
+  // Match exact IP, CIDR range (e.g. 45.168.108.0/24) or wildcard (e.g. 45.168.108.*)
+  const ipToInt = (s: string): number | null => {
+    const p = s.split(".");
+    if (p.length !== 4) return null;
+    let n = 0;
+    for (const part of p) {
+      const v = Number(part);
+      if (!Number.isInteger(v) || v < 0 || v > 255) return null;
+      n = (n * 256) + v;
+    }
+    return n;
+  };
+  const callerInt = ipToInt(ip);
+  const allowed = list.some((entry: string) => {
+    const e = entry.trim();
+    if (e === ip) return true;
+    if (e.includes("/") && callerInt !== null) {
+      const [base, bitsStr] = e.split("/");
+      const bits = Number(bitsStr);
+      const baseInt = ipToInt(base);
+      if (baseInt === null || !Number.isInteger(bits) || bits < 0 || bits > 32) return false;
+      const mask = bits === 0 ? 0 : (~0 << (32 - bits)) >>> 0;
+      return (callerInt & mask) === (baseInt & mask);
+    }
+    if (e.includes("*")) {
+      const regex = new RegExp("^" + e.replace(/\./g, "\\.").replace(/\*/g, "\\d+") + "$");
+      return regex.test(ip);
+    }
+    return false;
+  });
   return json(200, { allowed, ip });
 });
