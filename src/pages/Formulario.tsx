@@ -141,7 +141,7 @@ const Formulario = () => {
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [previewUrl, setPreviewUrl] = useState<string | null>(() => sessionStorage.getItem("preview_url"));
-  const [previewLoading, setPreviewLoading] = useState(false);
+  const [, setPreviewLoading] = useState(false);
   const [previewBlobUrl, setPreviewBlobUrl] = useState<string | null>(null);
 
   // Baixa o PDF como blob (object URL same-origin) para evitar bloqueio do
