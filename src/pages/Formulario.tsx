@@ -140,6 +140,7 @@ const Formulario = () => {
   };
 
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const [modeloLoaded, setModeloLoaded] = useState(false);
 
   const validateStep = useCallback((): boolean => {
     const newErrors: Record<string, string> = {};
