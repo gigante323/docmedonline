@@ -314,7 +314,7 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
                                 if (!error && data?.signedUrl) {
                                   setReceiptViewUrl(data.signedUrl);
                                 } else {
-                                  toast.error("Erro ao gerar acesso ao comprovante");
+                                  toast({ title: "Erro ao gerar acesso ao comprovante", variant: "destructive" });
                                 }
                               }
                               setReceiptViewLoading(false);
