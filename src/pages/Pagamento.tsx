@@ -217,10 +217,12 @@ const Pagamento = () => {
 
       if (uploadError) throw uploadError;
 
-      const { data: urlData } = supabase.storage.from("receipts").getPublicUrl(fileName);
+      // Bucket é privado: armazenamos a chave do objeto (path) e geramos
+      // URL assinada quando admin precisar visualizar.
+      const receiptKey = fileName;
 
       await supabase.functions.invoke("order-lookup", {
-        body: { action: "submit-receipt", orderId, receiptUrl: urlData.publicUrl },
+        body: { action: "submit-receipt", orderId, receiptUrl: receiptKey },
       });
 
 
@@ -231,7 +233,7 @@ const Pagamento = () => {
       toast({ title: "Comprovante enviado!", description: "Analisando automaticamente..." });
 
       const { data: analysisData, error: analysisError } = await supabase.functions.invoke("analyze-receipt", {
-        body: { orderId, receiptUrl: urlData.publicUrl },
+        body: { orderId, receiptUrl: receiptKey },
       });
 
       setAnalyzingReceipt(false);
