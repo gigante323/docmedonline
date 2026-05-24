@@ -548,9 +548,8 @@ const Formulario = () => {
                 const valorDisplay = valorNum.replace(".", ",");
 
                 try {
-                  // Dedupe: se o mesmo CPF + data de início já gerou um pedido
-                  // nesta sessão, reaproveita (não cria outro pedido nem novo PIX).
-                  // Só gera outro se a pessoa mudar a data de início.
+                  // Pedido já foi criado na etapa 7 (junto com a prévia).
+                  // Aqui apenas garantimos que existe e seguimos para o pagamento.
                   const cpfDigits = (formData.cpf || "").replace(/\D/g, "");
                   const dedupeKey = `${cpfDigits}|${formData.dataInicio}`;
                   let existing: { orderId: string; key: string } | null = null;
@@ -559,85 +558,38 @@ const Formulario = () => {
                     existing = raw ? JSON.parse(raw) : null;
                   } catch { existing = null; }
 
-                  if (existing && existing.key === dedupeKey && existing.orderId) {
-                    sessionStorage.setItem("payment_data", JSON.stringify({
-                      nome: formData.nomeCompleto,
-                      valor: valorDisplay,
-                      orderId: existing.orderId,
-                    }));
-                    navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${existing.orderId}`);
-                    return;
+                  let orderId = existing && existing.key === dedupeKey ? existing.orderId : "";
+
+                  if (!orderId) {
+                    // Fallback raro: prévia não foi gerada — cria o pedido agora.
+                    const ok = await ensureOrderAndPreview();
+                    if (!ok) { setSubmitting(false); return; }
+                    try {
+                      const raw = sessionStorage.getItem("last_order");
+                      const parsed = raw ? JSON.parse(raw) : null;
+                      orderId = parsed?.orderId || "";
+                    } catch { /* ignore */ }
+                    if (!orderId) throw new Error("Falha ao criar pedido");
                   }
 
-                  const host = typeof window !== "undefined" ? window.location.hostname.toLowerCase() : "";
-                  const orderSource = host.includes("vercel") ? "vercel" : "main";
-                  const newOrderId = (typeof crypto !== "undefined" && "randomUUID" in crypto)
-                    ? crypto.randomUUID()
-                    : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-
-                  // Não usamos .select() porque clientes anônimos não têm policy
-                  // de SELECT em orders (proteção de PII). O id é gerado aqui.
-                  const { error } = await (supabase.from("orders").insert({
-                    id: newOrderId,
-                    source: orderSource,
-                    tipo_atestado: formData.tipoAtestado,
-                    doenca: formData.doenca,
-                    data_inicio: formData.dataInicio,
-                    horario_chegada: formData.horarioChegada,
-                    dias_afastamento: Number(dias),
-                    nome_completo: formData.nomeCompleto,
-                    data_nascimento: formData.dataNascimento,
-                    cpf: formData.cpf,
-                    email: formData.email,
-                    telefone: formData.telefone,
-                    cep: formData.cep,
-                    estado: formData.estado,
-                    cidade: formData.cidade,
-                    rua: formData.rua,
-                    numero: formData.numero,
-                    bairro: formData.bairro,
-                    complemento: formData.complemento || null,
-                    unidade_nome: formData.unidadeNome,
-                    unidade_place_id: formData.unidadeSelecionada,
-                    unidade_endereco: formData.unidadeEndereco,
-                    valor: parseFloat(valorNum),
-                  }) as any);
-
-                  if (error) throw error;
-
-                  // Gera o atestado/PDF + QR code imediatamente, sem esperar pagamento
-                  supabase.functions.invoke("generate-certificate", {
-                    body: { orderId: newOrderId },
-                  }).catch((e) => console.error("generate-certificate failed", e));
-
-                  // Marca este pedido como o "último" para dedupe em reenvios
-                  sessionStorage.setItem("last_order", JSON.stringify({
-                    key: dedupeKey,
-                    orderId: newOrderId,
-                  }));
-                  // Invalida cache de PIX antigo (de outro pedido) para esta sessão
-                  sessionStorage.removeItem("pix_cache");
-
-                  // Clear form session data after successful submission
                   sessionStorage.removeItem("form_step");
                   sessionStorage.removeItem("form_data");
 
-                  // Save payment page data to sessionStorage
                   sessionStorage.setItem("payment_data", JSON.stringify({
                     nome: formData.nomeCompleto,
                     valor: valorDisplay,
-                    orderId: newOrderId,
+                    orderId,
                   }));
 
-                  navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${newOrderId}`);
+                  navigate(`/pagamento?nome=${encodeURIComponent(formData.nomeCompleto)}&valor=${valorDisplay}&orderId=${orderId}`);
               } catch (err) {
                   console.error(err);
-                  toast.error("Erro ao salvar pedido. Tente novamente.");
+                  toast.error("Erro ao prosseguir. Tente novamente.");
                   setSubmitting(false);
                 }
               }}
             >
-              {submitting ? "Gerando pagamento..." : "Finalizar Pagamento"}
+              {submitting ? "Carregando..." : "Finalizar Pagamento"}
             </button>
           </div>
         );
