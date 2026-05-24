@@ -405,14 +405,17 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
               {selectedOrder?.nome_completo} — {selectedOrder?.cpf}
             </DialogDescription>
           </DialogHeader>
-          {selectedOrder?.receipt_url && (
+          {receiptViewLoading && (
+            <p className="text-center text-sm text-muted-foreground">Gerando acesso seguro...</p>
+          )}
+          {!receiptViewLoading && receiptViewUrl && (
             <div className="flex justify-center">
-              {selectedOrder.receipt_url.endsWith(".pdf") ? (
-                <a href={selectedOrder.receipt_url} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+              {receiptViewIsPdf ? (
+                <a href={receiptViewUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">
                   Abrir PDF do comprovante
                 </a>
               ) : (
-                <img src={selectedOrder.receipt_url} alt="Comprovante" className="max-h-[60vh] rounded-lg border border-border" />
+                <img src={receiptViewUrl} alt="Comprovante" className="max-h-[60vh] rounded-lg border border-border" />
               )}
             </div>
           )}
