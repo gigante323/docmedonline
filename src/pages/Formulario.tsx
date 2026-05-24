@@ -1,6 +1,6 @@
 import { useState, useMemo, useCallback, useEffect } from "react";
 import logoImg from "@/assets/logo.png";
-import modeloAtestadoImg from "@/assets/modelo-atestado.png";
+
 import { Link, useNavigate } from "react-router-dom";
 import UnidadeMedicaStep from "@/components/form/UnidadeMedicaStep";
 import EnderecoStep from "@/components/form/EnderecoStep";
