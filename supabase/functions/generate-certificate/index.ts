@@ -606,7 +606,14 @@ Deno.serve(async (req: Request) => {
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const supabaseAnon = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    // --- Authorization check: only admins OR internal service-role callers ---
+    const body = await req.json();
+    const { orderId, keepStatus, preview } = body || {};
+    const isPreview = preview === true;
+
+    // --- Authorization check ---
+    // Modo "preview" (chamado pelo cliente final logo após criar o pedido):
+    //   aceita o anon key (qualquer chamada autenticada pelo SDK público).
+    // Modo oficial: continua exigindo service role OU usuário admin.
     const authHeader = req.headers.get("Authorization") || "";
     const token = authHeader.replace(/^Bearer\s+/i, "").trim();
     if (!token) {
@@ -615,7 +622,7 @@ Deno.serve(async (req: Request) => {
       });
     }
     const isServiceRole = token === supabaseKey;
-    if (!isServiceRole) {
+    if (!isServiceRole && !isPreview) {
       const userClient = createClient(supabaseUrl, supabaseAnon, {
         global: { headers: { Authorization: `Bearer ${token}` } },
       });
@@ -634,8 +641,6 @@ Deno.serve(async (req: Request) => {
         });
       }
     }
-
-    const { orderId, keepStatus } = await req.json();
 
     if (!orderId) {
       return new Response(
@@ -668,9 +673,9 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .single();
 
-    const pdfBytes = await generatePDF(order, orderId, doctorData, supabase);
+    const pdfBytes = await generatePDF(order, orderId, doctorData, supabase, isPreview);
 
-    const fileName = `atestado_${orderId}.pdf`;
+    const fileName = isPreview ? `preview_${orderId}.pdf` : `atestado_${orderId}.pdf`;
     const { error: uploadError } = await supabase.storage
       .from("certificates")
       .upload(fileName, pdfBytes, {
@@ -691,6 +696,15 @@ Deno.serve(async (req: Request) => {
       .getPublicUrl(fileName);
 
     const cacheBustedUrl = `${urlData.publicUrl}?t=${Date.now()}`;
+
+    // Modo preview: NÃO atualiza orders, NÃO envia e-mail, NÃO notifica utmify.
+    if (isPreview) {
+      return new Response(
+        JSON.stringify({ previewUrl: cacheBustedUrl }),
+        { headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
     const updatePayload: Record<string, unknown> = { pdf_url: cacheBustedUrl };
     if (!keepStatus) {
       updatePayload.status = "completed";
