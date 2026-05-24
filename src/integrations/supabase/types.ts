@@ -14,6 +14,30 @@ export type Database = {
   }
   public: {
     Tables: {
+      admin_allowed_ips: {
+        Row: {
+          added_by: string | null
+          created_at: string
+          id: string
+          ip: string
+          label: string | null
+        }
+        Insert: {
+          added_by?: string | null
+          created_at?: string
+          id?: string
+          ip: string
+          label?: string | null
+        }
+        Update: {
+          added_by?: string | null
+          created_at?: string
+          id?: string
+          ip?: string
+          label?: string | null
+        }
+        Relationships: []
+      }
       app_settings: {
         Row: {
           key: string
