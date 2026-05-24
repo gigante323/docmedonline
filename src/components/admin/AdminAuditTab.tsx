@@ -124,7 +124,7 @@ const AdminAuditTab = () => {
       <Card className="p-4 bg-muted/30">
         <div className="text-sm">
           <span className="text-muted-foreground">Seu IP atual: </span>
-          <span className="font-mono font-semibold">{myIp || "—"}</span>
+          <span className="font-mono font-semibold">{maskIp(myIp)}</span>
           <span className="text-muted-foreground ml-3">
             • Linhas destacadas em vermelho indicam IP diferente do seu.
           </span>
