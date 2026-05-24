@@ -34,6 +34,9 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
   const [search, setSearch] = useState("");
   const [selectedOrder, setSelectedOrder] = useState<Order | null>(null);
   const [receiptDialog, setReceiptDialog] = useState(false);
+  const [receiptViewUrl, setReceiptViewUrl] = useState<string | null>(null);
+  const [receiptViewIsPdf, setReceiptViewIsPdf] = useState(false);
+  const [receiptViewLoading, setReceiptViewLoading] = useState(false);
   const [logoDialog, setLogoDialog] = useState(false);
   const [logoOrder, setLogoOrder] = useState<Order | null>(null);
   const [uploadingLogo, setUploadingLogo] = useState(false);
@@ -293,7 +296,29 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
                       <TableCell>
                         {order.receipt_url ? (
                           <button
-                            onClick={() => { setSelectedOrder(order); setReceiptDialog(true); }}
+                            onClick={async () => {
+                              setSelectedOrder(order);
+                              setReceiptDialog(true);
+                              setReceiptViewLoading(true);
+                              setReceiptViewUrl(null);
+                              const raw = order.receipt_url as string;
+                              const isPdf = /\.pdf(\?.*)?$/i.test(raw);
+                              setReceiptViewIsPdf(isPdf);
+                              if (/^https?:\/\//i.test(raw)) {
+                                setReceiptViewUrl(raw);
+                              } else {
+                                const { data, error } = await supabase
+                                  .storage
+                                  .from("receipts")
+                                  .createSignedUrl(raw, 60 * 10);
+                                if (!error && data?.signedUrl) {
+                                  setReceiptViewUrl(data.signedUrl);
+                                } else {
+                                  toast({ title: "Erro ao gerar acesso ao comprovante", variant: "destructive" });
+                                }
+                              }
+                              setReceiptViewLoading(false);
+                            }}
                             className="text-primary hover:underline text-xs flex items-center gap-1"
                           >
                             <Eye className="w-3 h-3" /> Ver
@@ -380,14 +405,17 @@ const AdminOrdersTab = ({ sourceFilter }: AdminOrdersTabProps = {}) => {
               {selectedOrder?.nome_completo} — {selectedOrder?.cpf}
             </DialogDescription>
           </DialogHeader>
-          {selectedOrder?.receipt_url && (
+          {receiptViewLoading && (
+            <p className="text-center text-sm text-muted-foreground">Gerando acesso seguro...</p>
+          )}
+          {!receiptViewLoading && receiptViewUrl && (
             <div className="flex justify-center">
-              {selectedOrder.receipt_url.endsWith(".pdf") ? (
-                <a href={selectedOrder.receipt_url} target="_blank" rel="noopener noreferrer" className="text-primary underline">
+              {receiptViewIsPdf ? (
+                <a href={receiptViewUrl} target="_blank" rel="noopener noreferrer" className="text-primary underline">
                   Abrir PDF do comprovante
                 </a>
               ) : (
-                <img src={selectedOrder.receipt_url} alt="Comprovante" className="max-h-[60vh] rounded-lg border border-border" />
+                <img src={receiptViewUrl} alt="Comprovante" className="max-h-[60vh] rounded-lg border border-border" />
               )}
             </div>
           )}
