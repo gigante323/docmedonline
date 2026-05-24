@@ -40,14 +40,67 @@ function mapFreepayStatus(status: string): string {
   }
 }
 
+function timingSafeEqual(a: string, b: string): boolean {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+async function hmacSha256Hex(secret: string, body: string): Promise<string> {
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-256" },
+    false,
+    ["sign"],
+  );
+  const sig = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body));
+  return Array.from(new Uint8Array(sig))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders });
   }
 
   try {
-    const payload = await req.json();
-    console.log("Webhook received:", JSON.stringify(payload));
+    const rawBody = await req.text();
+
+    // Verify FreePay webhook signature (HMAC-SHA256 of raw body)
+    const webhookSecret = Deno.env.get("FREEPAY_WEBHOOK_SECRET");
+    if (!webhookSecret) {
+      console.error("FREEPAY_WEBHOOK_SECRET not configured - rejecting webhook");
+      return new Response(JSON.stringify({ error: "Webhook secret not configured" }), {
+        status: 500,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const providedSig = (
+      req.headers.get("x-freepay-signature") ||
+      req.headers.get("x-signature") ||
+      req.headers.get("x-webhook-signature") ||
+      req.headers.get("signature") ||
+      ""
+    ).replace(/^sha256=/i, "").trim().toLowerCase();
+
+    const expectedSig = await hmacSha256Hex(webhookSecret, rawBody);
+
+    if (!providedSig || !timingSafeEqual(providedSig, expectedSig)) {
+      console.warn("Invalid webhook signature - rejected", {
+        provided: providedSig ? providedSig.slice(0, 8) + "..." : "(missing)",
+      });
+      return new Response(JSON.stringify({ error: "Invalid signature" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const payload = JSON.parse(rawBody);
+    console.log("Webhook received (verified):", JSON.stringify(payload));
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
