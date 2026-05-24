@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { Shield, Plus, Trash2, Loader2, LogOut } from "lucide-react";
+import { maskIp } from "@/lib/maskIp";
 
 interface AllowedIp {
   id: string;
