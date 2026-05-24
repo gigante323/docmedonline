@@ -293,11 +293,11 @@ const Formulario = () => {
     }
   }, [formData]);
 
-  const next = async () => {
+  const next = () => {
     if (!validateStep()) return;
     if (step === 7) {
-      const ok = await ensureOrderAndPreview();
-      if (!ok) return;
+      // Dispara a geração da prévia em background e já avança para a etapa 8.
+      void ensureOrderAndPreview();
     }
     setStep((s) => Math.min(s + 1, totalSteps));
   };
