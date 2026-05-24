@@ -173,7 +173,7 @@ const AdminAllowedIpsCard = () => {
                 }`}
               >
                 <div className="min-w-0">
-                  <div className="font-mono text-sm font-semibold truncate">{entry.ip}</div>
+                  <div className="font-mono text-sm font-semibold truncate">{maskIp(entry.ip)}</div>
                   <div className="text-xs text-muted-foreground truncate">
                     {entry.label || "—"} {isMine && "• este é o seu IP"}
                   </div>
