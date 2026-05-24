@@ -150,9 +150,10 @@ const Admin = () => {
     );
   }
 
-  if (!session) {
+  if (!session || hasAccess === false) {
     return <AdminLogin onLogin={() => {}} />;
   }
+
 
   return (
     <div className="min-h-screen bg-background">
