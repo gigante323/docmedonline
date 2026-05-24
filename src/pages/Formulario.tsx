@@ -157,7 +157,10 @@ const Formulario = () => {
       try {
         const res = await fetch(previewUrl);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const blob = await res.blob();
+        const raw = await res.blob();
+        // Força o MIME type para application/pdf — sem isso o Chrome
+        // pode baixar o arquivo em vez de renderizar inline no iframe.
+        const blob = new Blob([raw], { type: "application/pdf" });
         if (cancelled) return;
         createdUrl = URL.createObjectURL(blob);
         setPreviewBlobUrl(createdUrl);
@@ -482,25 +485,22 @@ const Formulario = () => {
                   </div>
                 )}
                 {previewBlobUrl && (
-                  <iframe
+                  <object
                     key={previewBlobUrl}
-                    src={`${previewBlobUrl}#toolbar=0&navpanes=0&view=FitH`}
-                    title="Prévia do atestado"
+                    data={`${previewBlobUrl}#toolbar=0&navpanes=0&view=FitH`}
+                    type="application/pdf"
+                    aria-label="Prévia do atestado"
                     className="absolute inset-0 w-full h-full"
-                  />
+                  >
+                    <iframe
+                      src={`${previewBlobUrl}#toolbar=0&navpanes=0&view=FitH`}
+                      title="Prévia do atestado"
+                      className="absolute inset-0 w-full h-full"
+                    />
+                  </object>
                 )}
               </div>
             </div>
-            {previewUrl && (
-              <a
-                href={previewUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="block text-center text-primary text-sm underline mb-2"
-              >
-                Abrir prévia em nova aba
-              </a>
-            )}
             <p className="text-muted-foreground text-xs text-center">A marca d'água será removida automaticamente após o pagamento.</p>
           </div>
         );
