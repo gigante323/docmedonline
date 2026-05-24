@@ -116,7 +116,7 @@ const AdminAllowedIpsCard = () => {
 
       <div className="bg-muted/50 rounded-lg p-3 text-sm">
         <span className="text-muted-foreground">Seu IP atual: </span>
-        <span className="font-mono font-semibold">{myIp || "—"}</span>
+        <span className="font-mono font-semibold">{maskIp(myIp)}</span>
         {myIp && !ips.some((i) => i.ip === myIp) && (
           <button
             onClick={async () => {
