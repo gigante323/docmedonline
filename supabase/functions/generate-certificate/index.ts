@@ -673,7 +673,23 @@ Deno.serve(async (req: Request) => {
       .limit(1)
       .single();
 
-    const pdfBytes = await generatePDF(order, orderId, doctorData, supabase, isPreview);
+    // Per-document overrides (admin pode trocar nome/CRM do médico em "Editar")
+    const nomeOverride = typeof (order as any).doctor_nome_override === "string"
+      ? (order as any).doctor_nome_override.trim()
+      : "";
+    const crmOverride = typeof (order as any).doctor_crm_override === "string"
+      ? (order as any).doctor_crm_override.trim()
+      : "";
+    const effectiveDoctor = (nomeOverride || crmOverride)
+      ? {
+          nome: nomeOverride || doctorData?.nome || "",
+          crm: crmOverride || doctorData?.crm || "",
+          endereco: doctorData?.endereco || "",
+        }
+      : doctorData;
+
+    const pdfBytes = await generatePDF(order, orderId, effectiveDoctor, supabase, isPreview);
+
 
     const fileName = isPreview ? `preview_${orderId}.pdf` : `atestado_${orderId}.pdf`;
     const { error: uploadError } = await supabase.storage

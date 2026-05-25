@@ -249,6 +249,8 @@ export type Database = {
           data_inicio: string
           data_nascimento: string
           dias_afastamento: number
+          doctor_crm_override: string | null
+          doctor_nome_override: string | null
           doenca: string
           email: string
           estado: string
@@ -285,6 +287,8 @@ export type Database = {
           data_inicio: string
           data_nascimento: string
           dias_afastamento?: number
+          doctor_crm_override?: string | null
+          doctor_nome_override?: string | null
           doenca: string
           email: string
           estado: string
@@ -321,6 +325,8 @@ export type Database = {
           data_inicio?: string
           data_nascimento?: string
           dias_afastamento?: number
+          doctor_crm_override?: string | null
+          doctor_nome_override?: string | null
           doenca?: string
           email?: string
           estado?: string
