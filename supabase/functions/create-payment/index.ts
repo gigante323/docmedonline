@@ -39,6 +39,32 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Idempotência: não criar nova cobrança se pedido já está pago
+    if (order.status === "paid") {
+      return new Response(
+        JSON.stringify({ error: "Order already paid" }),
+        { status: 409, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    // Idempotência: reaproveitar PIX já gerado se ainda válido (<25 min)
+    if (order.pix_copy_paste && order.pix_generated_at) {
+      const ageMs = Date.now() - new Date(order.pix_generated_at).getTime();
+      const PIX_TTL_MS = 25 * 60 * 1000;
+      if (ageMs < PIX_TTL_MS) {
+        console.log(`Reusing existing PIX for order ${orderId} (age ${Math.round(ageMs / 1000)}s)`);
+        return new Response(
+          JSON.stringify({
+            pixCopyPaste: order.pix_copy_paste,
+            pixQrCodeBase64: order.pix_qr_code_base64 || "",
+            transactionId: order.pix_transaction_id || null,
+            reused: true,
+          }),
+          { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+        );
+      }
+    }
+
     const publicKey = Deno.env.get("FREEPAY_PUBLIC_KEY")!;
     const secretKey = Deno.env.get("FREEPAY_SECRET_KEY")!;
     const authHeader =
@@ -134,6 +160,10 @@ Deno.serve(async (req) => {
       .from("orders")
       .update({
         status: "awaiting_payment",
+        pix_copy_paste: pixCopyPaste || null,
+        pix_qr_code_base64: pixQrCodeBase64 || null,
+        pix_transaction_id: transactionId,
+        pix_generated_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
       .eq("id", orderId);
