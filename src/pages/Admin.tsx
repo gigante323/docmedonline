@@ -99,17 +99,33 @@ const Admin = () => {
   };
 
   useEffect(() => {
+    let cancelled = false;
+
+    const runVerify = (s: any) => {
+      // Hard timeout: never block the UI on slow edge functions / network
+      const timeout = new Promise<void>((resolve) => setTimeout(resolve, 5000));
+      Promise.race([verifyAccess(s), timeout]).finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    };
+
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      verifyAccess(session).finally(() => setLoading(false));
+      // Defer Supabase calls out of the auth callback to avoid deadlocks
+      setTimeout(() => runVerify(session), 0);
     });
 
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
-      verifyAccess(session).finally(() => setLoading(false));
+      runVerify(session);
+    }).catch(() => {
+      if (!cancelled) setLoading(false);
     });
 
-    return () => subscription.unsubscribe();
+    return () => {
+      cancelled = true;
+      subscription.unsubscribe();
+    };
   }, []);
 
 
