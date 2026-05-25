@@ -90,24 +90,39 @@ const Admin = () => {
       supabase.rpc("has_role", { _user_id: s.user.id, _role: "admin" }),
       supabase.rpc("has_role", { _user_id: s.user.id, _role: "vercel_admin" }),
     ]);
+    // If both RPC calls errored (network issue), don't kick the user out —
+    // keep current access state and let them retry. Only deny when we have a
+    // clean response that explicitly says "not an admin".
+    if (adminRes.error && vercelRes.error) {
+      console.warn("[Admin] has_role RPC errors:", adminRes.error, vercelRes.error);
+      return;
+    }
     const allowed = (!adminRes.error && !!adminRes.data) || (!vercelRes.error && !!vercelRes.data);
     setHasAccess(allowed);
     if (!allowed) {
       toast.error("Acesso negado. Esta conta não tem permissão de administrador.");
       await supabase.auth.signOut();
     }
+
   };
 
   useEffect(() => {
     let cancelled = false;
 
-    const runVerify = (s: any) => {
-      // Hard timeout: never block the UI on slow edge functions / network
-      const timeout = new Promise<void>((resolve) => setTimeout(resolve, 5000));
-      Promise.race([verifyAccess(s), timeout]).finally(() => {
+    const runVerify = async (s: any) => {
+      try {
+        await verifyAccess(s);
+      } catch (e) {
+        console.warn("[Admin] verifyAccess failed:", e);
+      } finally {
         if (!cancelled) setLoading(false);
-      });
+      }
     };
+
+    // Hard safety: never keep the screen in "Carregando" for more than 3s
+    const hardTimeout = setTimeout(() => {
+      if (!cancelled) setLoading(false);
+    }, 3000);
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
@@ -118,15 +133,18 @@ const Admin = () => {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       runVerify(session);
-    }).catch(() => {
+    }).catch((e) => {
+      console.warn("[Admin] getSession failed:", e);
       if (!cancelled) setLoading(false);
     });
 
     return () => {
       cancelled = true;
+      clearTimeout(hardTimeout);
       subscription.unsubscribe();
     };
   }, []);
+
 
 
   // Track known order IDs to avoid duplicate notifications on initial load
