@@ -77,6 +77,8 @@ const AdminDocumentsTab = ({ sourceFilter }: AdminDocumentsTabProps = {}) => {
       numero: order.numero,
       complemento: order.complemento,
       certificate_body: (order as any).certificate_body ?? "",
+      doctor_nome_override: (order as any).doctor_nome_override ?? "",
+      doctor_crm_override: (order as any).doctor_crm_override ?? "",
     } as any);
     setEditDialog(true);
   };
