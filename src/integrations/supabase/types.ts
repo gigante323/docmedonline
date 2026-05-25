@@ -257,6 +257,10 @@ export type Database = {
           nome_completo: string
           numero: string
           pdf_url: string | null
+          pix_copy_paste: string | null
+          pix_generated_at: string | null
+          pix_qr_code_base64: string | null
+          pix_transaction_id: string | null
           receipt_url: string | null
           rua: string
           source: string
@@ -289,6 +293,10 @@ export type Database = {
           nome_completo: string
           numero: string
           pdf_url?: string | null
+          pix_copy_paste?: string | null
+          pix_generated_at?: string | null
+          pix_qr_code_base64?: string | null
+          pix_transaction_id?: string | null
           receipt_url?: string | null
           rua: string
           source?: string
@@ -321,6 +329,10 @@ export type Database = {
           nome_completo?: string
           numero?: string
           pdf_url?: string | null
+          pix_copy_paste?: string | null
+          pix_generated_at?: string | null
+          pix_qr_code_base64?: string | null
+          pix_transaction_id?: string | null
           receipt_url?: string | null
           rua?: string
           source?: string
