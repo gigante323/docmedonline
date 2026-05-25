@@ -324,6 +324,8 @@ const AdminDocumentsTab = ({ sourceFilter }: AdminDocumentsTabProps = {}) => {
               { label: "Rua", field: "rua", type: "text" },
               { label: "Número", field: "numero", type: "text" },
               { label: "Complemento", field: "complemento", type: "text" },
+              { label: "Médico — Nome (sobrescreve)", field: "doctor_nome_override", type: "text" },
+              { label: "Médico — CRM (sobrescreve)", field: "doctor_crm_override", type: "text" },
             ].map(({ label, field, type }) => (
               <div key={field}>
                 <label className="text-sm font-medium text-foreground mb-1 block">{label}</label>
