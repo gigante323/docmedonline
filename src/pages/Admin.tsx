@@ -90,12 +90,20 @@ const Admin = () => {
       supabase.rpc("has_role", { _user_id: s.user.id, _role: "admin" }),
       supabase.rpc("has_role", { _user_id: s.user.id, _role: "vercel_admin" }),
     ]);
+    // If both RPC calls errored (network issue), don't kick the user out —
+    // keep current access state and let them retry. Only deny when we have a
+    // clean response that explicitly says "not an admin".
+    if (adminRes.error && vercelRes.error) {
+      console.warn("[Admin] has_role RPC errors:", adminRes.error, vercelRes.error);
+      return;
+    }
     const allowed = (!adminRes.error && !!adminRes.data) || (!vercelRes.error && !!vercelRes.data);
     setHasAccess(allowed);
     if (!allowed) {
       toast.error("Acesso negado. Esta conta não tem permissão de administrador.");
       await supabase.auth.signOut();
     }
+
   };
 
   useEffect(() => {
