@@ -160,6 +160,10 @@ Deno.serve(async (req) => {
       .from("orders")
       .update({
         status: "awaiting_payment",
+        pix_copy_paste: pixCopyPaste || null,
+        pix_qr_code_base64: pixQrCodeBase64 || null,
+        pix_transaction_id: transactionId,
+        pix_generated_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
       .eq("id", orderId);
