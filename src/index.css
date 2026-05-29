@@ -1,0 +1,184 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800;900&display=swap');
+
+@layer base {
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 210 40% 15%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 210 40% 15%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 210 40% 15%;
+
+    --primary: 207 68% 33%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 207 30% 94%;
+    --secondary-foreground: 207 68% 25%;
+
+    --muted: 210 20% 96%;
+    --muted-foreground: 210 16% 47%;
+
+    --accent: 143 93% 43%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 210 25% 89%;
+    --input: 210 25% 89%;
+    --ring: 207 68% 33%;
+
+    --radius: 0.75rem;
+
+    --hero-gradient: linear-gradient(135deg, hsl(207, 68%, 33%) 0%, hsl(207, 68%, 25%) 100%);
+    --card-shadow: 0 4px 20px -4px hsl(207 68% 33% / 0.12);
+    --card-shadow-hover: 0 8px 30px -4px hsl(207 68% 33% / 0.2);
+
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 207 68% 33%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 143 93% 43%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 210 20% 91%;
+    --sidebar-ring: 207 68% 33%;
+  }
+
+  .dark {
+    --background: 210 30% 8%;
+    --foreground: 210 40% 98%;
+    --card: 210 30% 12%;
+    --card-foreground: 210 40% 98%;
+    --popover: 210 30% 12%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 207 68% 45%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 207 33% 17%;
+    --secondary-foreground: 210 40% 98%;
+    --muted: 207 33% 17%;
+    --muted-foreground: 210 20% 65%;
+    --accent: 143 93% 43%;
+    --accent-foreground: 0 0% 100%;
+    --destructive: 0 63% 31%;
+    --destructive-foreground: 210 40% 98%;
+    --border: 207 33% 17%;
+    --input: 207 33% 17%;
+    --ring: 207 68% 45%;
+    --sidebar-background: 210 30% 10%;
+    --sidebar-foreground: 210 40% 95%;
+    --sidebar-primary: 207 68% 45%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 143 93% 43%;
+    --sidebar-accent-foreground: 0 0% 100%;
+    --sidebar-border: 210 20% 15%;
+    --sidebar-ring: 207 68% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground font-sans;
+    font-family: 'Inter', sans-serif;
+  }
+}
+
+@layer components {
+  .hero-gradient {
+    background: var(--hero-gradient);
+  }
+
+  .section-padding {
+    @apply px-4 py-16 md:px-8 md:py-24;
+  }
+
+  .card-elevated {
+    @apply bg-card rounded-xl p-6 md:p-8;
+    box-shadow: var(--card-shadow);
+    transition: box-shadow 0.3s ease, transform 0.3s ease;
+  }
+
+  .card-elevated:hover {
+    box-shadow: var(--card-shadow-hover);
+    transform: translateY(-2px);
+  }
+
+  .stat-number {
+    @apply text-3xl md:text-4xl font-extrabold text-primary;
+  }
+
+  .stat-label {
+    @apply text-sm text-muted-foreground mt-1;
+  }
+
+  .cta-button {
+    @apply inline-flex items-center justify-center px-8 py-4 rounded-xl font-bold text-lg
+           bg-accent text-accent-foreground
+           hover:opacity-90 transition-all duration-300
+           shadow-lg hover:shadow-xl;
+  }
+
+  .cta-button-outline {
+    @apply inline-flex items-center justify-center px-6 py-3 rounded-xl font-semibold
+           border-2 border-primary-foreground text-primary-foreground
+           hover:bg-primary-foreground/10 transition-all duration-300;
+  }
+
+  .form-step-card {
+    @apply bg-card rounded-2xl shadow-xl p-6 md:p-10 max-w-2xl mx-auto;
+  }
+
+  .form-progress-bar {
+    @apply h-1.5 rounded-full bg-muted overflow-hidden;
+  }
+
+  .form-progress-fill {
+    @apply h-full rounded-full transition-all duration-500;
+    background-color: hsl(142 70% 40%);
+  }
+
+  .form-nav-button {
+    @apply px-6 py-3 rounded-lg font-semibold transition-all duration-200;
+  }
+
+  .form-nav-next {
+    @apply form-nav-button bg-accent text-accent-foreground hover:opacity-90;
+  }
+
+  .form-nav-back {
+    @apply form-nav-button bg-muted text-muted-foreground hover:bg-muted/80;
+  }
+}
+
+/* Gold shimmer effect for hero "receba em até 5 minutos" */
+.gold-shimmer {
+  background: linear-gradient(
+    90deg,
+    #d4a017 0%,
+    #f5d76e 25%,
+    #fff3a8 50%,
+    #f5d76e 75%,
+    #d4a017 100%
+  );
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+  animation: gold-shine 3s linear infinite;
+  text-shadow: 0 0 1px rgba(212, 160, 23, 0.15);
+}
+
+@keyframes gold-shine {
+  0% { background-position: 200% center; }
+  100% { background-position: -200% center; }
+}

@@ -1,0 +1,1 @@
+CREATE POLICY "Authenticated users can update settings" ON public.app_settings FOR UPDATE TO authenticated USING (true) WITH CHECK (true);
